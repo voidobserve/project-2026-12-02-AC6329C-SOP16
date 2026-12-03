@@ -1,0 +1,16 @@
+{
+    "files.associations": {
+        "app_config.h": "c",
+        "led_strand_effect.h": "c",
+        "app_main.h": "c",
+        "adafruit_neopixel.h": "c",
+        "led_strip_drive.h": "c",
+        "led_strip_voice.h": "c",
+        "includes.h": "c",
+        "Adafruit_NeoPixel.H": "cpp"
+    },
+    "taskManager.favorites": [
+        "project-2026-08-19-AC6329C-SOP16/Workspace/ac632n_spp_and_le",
+        "project-2026-12-02-AC6329C-SOP16/Workspace/ac632n_spp_and_le"
+    ]
+}
