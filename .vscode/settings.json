@@ -1,16 +1,33 @@
 {
-    "files.associations": {
-        "app_config.h": "c",
-        "led_strand_effect.h": "c",
-        "app_main.h": "c",
-        "adafruit_neopixel.h": "c",
-        "led_strip_drive.h": "c",
-        "led_strip_voice.h": "c",
-        "includes.h": "c",
-        "Adafruit_NeoPixel.H": "cpp"
+    // C语言文件的特定设置
+    "[c]": {
+        // 设置缩进大小 
+        "editor.tabSize": 4,
+        // "editor.detectIndentation":true,
+        // 
+        "editor.insertSpaces": false,
+        // 在第80列显示标尺，提醒不要超过80字符宽度（Linux内核规范）
+        "editor.rulers": [
+            80
+        ],
+        // 保存文件时自动格式化
+        "editor.formatOnSave": false,
     },
+    // C++语言文件的特定设置（与C语言类似）
+    "[cpp]": {
+        // 设置缩进大小  
+        "editor.tabSize": 4,
+        "editor.insertSpaces": false,
+        // 在第80列显示标尺
+        "editor.rulers": [
+            80
+        ],
+        // 保存文件时自动格式化
+        "editor.formatOnSave": false,
+    },
+    // clang-format配置
+    "C_Cpp.formatting": "clangFormat",
     "taskManager.favorites": [
-        "project-2026-08-19-AC6329C-SOP16/Workspace/ac632n_spp_and_le",
         "project-2026-12-02-AC6329C-SOP16/Workspace/ac632n_spp_and_le"
-    ]
+    ], // 使用 clang-format 进行格式化
 }
