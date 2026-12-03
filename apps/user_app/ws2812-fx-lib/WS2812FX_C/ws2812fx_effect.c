@@ -4117,6 +4117,10 @@ uint16_t f_longmeteor_signle_blink(void)
  *
  * 数据源：整机主控串口 0x0400 音乐能量帧 → led_strip_voice.c 换算成 0~20 档 →
  *         mid_music_feed()。超过 MID_MUSIC_TIMEOUT_MS 没有新帧，整段保持全黑。
+ *
+ * 自动轮播：整机只有一个键，且主控不改，所以每 MID_SPEC_ROTATE_MS 到点一次，
+ *           但只在频谱段已经全黑时才真正换款（换款会清柱高，亮着换会看到柱子归零）。
+ *           实际表现是"放歌间隙换一款"，持续播放时不会打断；整机关灯时不累计。
  * ========================================================================== */
 
 #define MID_SPEC_BAND_NUM   6           /* 方案五：摊成几段 */
@@ -4125,6 +4129,9 @@ uint16_t f_longmeteor_signle_blink(void)
 u8  mid_music_level = 0;        /* 0~20 档，0 表示没有有效能量 */
 u16 mid_music_idle_ms = 0;      /* 距上一帧能量信号的时间，10ms 递增 */
 u8  mid_spectrum_i = 0;         /* 当前频谱款式 0~4 */
+
+static uint16_t mid_spec_rotate_ms   = 0;  /* 自动轮播计时，10ms 递增 */
+static uint8_t  mid_spec_rotate_pend = 0;  /* 已到切换点，但频谱段还亮着，等全黑再换 */
 
 static struct
 {
@@ -4144,6 +4151,31 @@ void mid_music_feed(u8 level)
 void mid_music_tick(void)
 {
     if (mid_music_idle_ms < 60000) mid_music_idle_ms += 10;
+
+    /* 整机关灯时不计时：重新开灯从 0 开始，避免一开机就赶上切换点 */
+    if (fc_effect.led_on_off_flag == DEVICE_OFF
+        && fc_effect.led1_on_off_flag == DEVICE_OFF)
+    {
+        mid_spec_rotate_ms   = 0;
+        mid_spec_rotate_pend = 0;
+        return;
+    }
+
+    if (mid_spec_rotate_ms < MID_SPEC_ROTATE_MS)
+    {
+        mid_spec_rotate_ms += 10;
+        if (mid_spec_rotate_ms >= MID_SPEC_ROTATE_MS)
+            mid_spec_rotate_pend = 1;
+    }
+
+    /* 只在频谱段全黑时换款，判据与 mid_spectrum_effect() 开头一致 */
+    if (mid_spec_rotate_pend
+        && (mid_music_idle_ms >= MID_MUSIC_TIMEOUT_MS || mid_music_level == 0))
+    {
+        mid_spec_rotate_pend = 0;
+        mid_spec_rotate_ms   = 0;
+        mid_spectrum_style_next();
+    }
 }
 
 u8 mid_spectrum_get_style(void)
@@ -4161,6 +4193,10 @@ void mid_spectrum_style_next(void)
     m_mid.fall_sp  = 0;
     m_mid.peak_sp  = 0;
     m_mid.step     = 0;
+
+    /* 手动换款后重新计时，避免刚选完就被自动轮播覆盖 */
+    mid_spec_rotate_ms   = 0;
+    mid_spec_rotate_pend = 0;
 }
 
 /* 能量档(0~20) → 目标柱高（颗），沿用 2100 的 19 分档基准 */

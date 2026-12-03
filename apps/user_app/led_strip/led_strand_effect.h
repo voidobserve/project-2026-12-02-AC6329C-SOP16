@@ -183,6 +183,7 @@ void aws_rgb_mode_update(uint8_t power_sw_flag);
  */
 #define MID_SPEC_STYLE_NUM      5       /* 方案一~方案五 */
 #define MID_MUSIC_TIMEOUT_MS    500     /* 超过这个时间没有能量帧就整段全黑 */
+#define MID_SPEC_ROTATE_MS      30000   /* 自动轮播间隔；到点后等频谱段全黑才真正换款 */
 
 extern u8  mid_music_level;             /* 0~20 档，主控串口 0x0400 音乐能量换算后的档位 */
 extern u16 mid_music_idle_ms;           /* 距上一帧能量信号的 10ms 计数 */
