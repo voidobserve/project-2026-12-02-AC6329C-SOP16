@@ -3,6 +3,7 @@
 #include "system/includes.h"
 #include "one_wire.h"
 #include "led_strand_effect.h"
+#include "user_config.h"
 #if 0
 u16 send_base_ins = 0;
 // u8 period[6] = {8, 13, 18, 21, 26, 35};  //转速  app指令，需要将8 13 18 21 26 转换成相应的16进制  天奕光纤灯
@@ -235,7 +236,7 @@ void one_wire_send(void)
 void one_wire_set_mode(u8 m)
 {
     fc_effect.base_ins.mode = m;
-    printf("base_ins.mode = %d", fc_effect.base_ins.mode);
+    USER_DEBUG_PRINTF("base_ins.mode = %d", fc_effect.base_ins.mode);
 }
 /**
  * @brief 设置电机转速
@@ -245,7 +246,7 @@ void one_wire_set_mode(u8 m)
 void one_wire_set_period(u8 p)
 {
     fc_effect.base_ins.period = p;
-    printf("base_ins.period = %d", fc_effect.base_ins.period);
+    USER_DEBUG_PRINTF("base_ins.period = %d", fc_effect.base_ins.period);
 }
 /**
  * @brief 设置电机正反转
@@ -253,7 +254,7 @@ void one_wire_set_period(u8 p)
  */
 void one_wire_set_dir(void)
 {
-    printf("base_ins.dir = %d", fc_effect.base_ins.dir);
+    USER_DEBUG_PRINTF("base_ins.dir = %d", fc_effect.base_ins.dir);
     fc_effect.base_ins.dir = !fc_effect.base_ins.dir;
   
 }
@@ -265,7 +266,7 @@ void one_wire_set_dir(void)
  */
 u8 get_stepmotor_mode(void)
 {
-    printf(" base_ins.mode = %d",  fc_effect.base_ins.mode);
+    USER_DEBUG_PRINTF(" base_ins.mode = %d",  fc_effect.base_ins.mode);
     return fc_effect.base_ins.mode;
 }
 

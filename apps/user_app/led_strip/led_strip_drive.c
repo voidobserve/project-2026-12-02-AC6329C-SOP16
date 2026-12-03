@@ -8,6 +8,7 @@
 #include "asm/adc_api.h"
 #include "asm/mcpwm.h"
 #include "led_strand_effect.h"
+#include "user_config.h"
 MIC_OFFON MIC_ENABLE;           //0-关闭麦克风，1-开启麦克风
 
 const struct ledc_platform_data ledc_data =
@@ -55,7 +56,7 @@ const struct ledc_platform_data ledc_data1 =
 void led_state_init(void)
 {
     #ifdef MY_DEBUG
-    printf("-----------------led_state_init--------------------");
+    USER_DEBUG_PRINTF("-----------------led_state_init--------------------");
     #endif
     ledc_init(&ledc_data);
     ledc_init(&ledc_data1);

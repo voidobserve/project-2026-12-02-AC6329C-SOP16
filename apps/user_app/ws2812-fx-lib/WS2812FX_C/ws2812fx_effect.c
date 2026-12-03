@@ -4125,10 +4125,12 @@ uint16_t f_longmeteor_signle_blink(void)
 
 #define MID_SPEC_BAND_NUM   6           /* 方案五：摊成几段 */
 #define MID_SPEC_GRAY       0x101010    /* 方案二的深灰底色 */
+#define MID_DBG_PERIOD_MS   200         /* 频谱调试打印间隔（10ms 帧计数），别每帧打 */
 
 u8  mid_music_level = 0;        /* 0~20 档，0 表示没有有效能量 */
 u16 mid_music_idle_ms = 0;      /* 距上一帧能量信号的时间，10ms 递增 */
 u8  mid_spectrum_i = 0;         /* 当前频谱款式 0~4 */
+uint16_t mid_dbg_adc = 0;            /* 最近一帧原始能量值，仅调试打印用（mid_music_update 写入） */
 
 static uint16_t mid_spec_rotate_ms   = 0;  /* 自动轮播计时，10ms 递增 */
 static uint8_t  mid_spec_rotate_pend = 0;  /* 已到切换点，但频谱段还亮着，等全黑再换 */
@@ -4197,6 +4199,10 @@ void mid_spectrum_style_next(void)
     /* 手动换款后重新计时，避免刚选完就被自动轮播覆盖 */
     mid_spec_rotate_ms   = 0;
     mid_spec_rotate_pend = 0;
+
+#if USER_DEBUG_LOG_ENABLE
+    USER_DEBUG_PRINTF("MID style=%u\n", mid_spectrum_i);
+#endif
 }
 
 /* 能量档(0~20) → 目标柱高（颗），沿用 2100 的 19 分档基准 */
@@ -4327,6 +4333,31 @@ static void mid_spec_multi_band(void)
     }
 }
 
+/* 频谱调试打印：能量原值 + 映射档 + 当前动画状态，每 MID_DBG_PERIOD_MS 一行。
+   字段含义（方便贴日志分析）：
+     adc  主控 0x04 帧送来的原始能量（16 位）
+     lvl  换算后的 0~20 档
+     st   当前款式 0~4
+     tgt  本帧目标柱高（颗）
+     pos  当前柱高（颗）  top 峰值点位置  stp 彩虹相位
+     idle 距上一帧能量信号的 ms（>=500 即全黑）
+     rot  距上次换款的秒数（自动轮到 30 就换） */
+#if USER_DEBUG_LOG_ENABLE
+static void mid_dbg_dump(uint8_t target)
+{
+    static uint16_t ms = 0;
+
+    ms += 10;
+    if (ms < MID_DBG_PERIOD_MS) return;
+    ms = 0;
+
+    USER_DEBUG_PRINTF("MID adc=%u lvl=%u st=%u tgt=%u pos=%u top=%u stp=%u idle=%u rot=%u\n",
+                      mid_dbg_adc, mid_music_level, mid_spectrum_i, target,
+                      m_mid.c_pos, m_mid.top_pos, m_mid.step,
+                      mid_music_idle_ms, mid_spec_rotate_ms / 1000);
+}
+#endif
+
 /* 段1 的效果函数：没有能量信号时整段全黑 */
 u16 mid_spectrum_effect(void)
 {
@@ -4339,6 +4370,9 @@ u16 mid_spectrum_effect(void)
         m_mid.top_pos = 0;
         m_mid.fall_sp = 0;
         m_mid.peak_sp = 0;
+#if USER_DEBUG_LOG_ENABLE
+        mid_dbg_dump(0);
+#endif
         return 10;
     }
 
@@ -4360,5 +4394,8 @@ u16 mid_spectrum_effect(void)
 
     mid_spec_peak();
 
+#if USER_DEBUG_LOG_ENABLE
+    mid_dbg_dump(target);
+#endif
     return 10;
 }

@@ -518,7 +518,7 @@ static void advanced_color_mapping(u8 level, u8 peak_factor)
     debug_counter++;
     if (debug_counter >= 5) {  // 每5次输出一次
         debug_counter = 0;
-        printf("[DYNAMIC] ADC:%d, Raw:%d, Boost:%d, Final:%d, Beat:%d, Color:%d\n", 
+        USER_DEBUG_PRINTF("[DYNAMIC] ADC:%d, Raw:%d, Boost:%d, Final:%d, Beat:%d, Color:%d\n", 
                spectrum.current_value, spectrum.output_level - spectrum.dynamic_boost/10, 
                spectrum.dynamic_boost, level, spectrum.beat_detected, final_color_index);
     }
@@ -615,6 +615,8 @@ void mid_music_update(u16 adc)
 {
     u8 i;
 
+    mid_dbg_adc = adc;             /* 只给调试打印看，不影响换算 */
+
     if (adc <= 10)                 /* 静音：按无声处理，立即全黑 */
     {
         mid_music_feed(0);
@@ -668,7 +670,7 @@ u8 sound_handle(void)
             algorithm_initialized = 1;
             
             if (SPECTRUM_DEBUG_OUTPUT) {
-                printf("[AR_LIB] Initialized: sensitivity=70, noise_gate=3%%\n");
+                USER_DEBUG_PRINTF("[AR_LIB] Initialized: sensitivity=70, noise_gate=3%%\n");
             }
         }
         
@@ -718,7 +720,7 @@ u8 sound_handle(void)
                 debug_counter = 0;
                 char stats[128];
                 ar_get_stats(stats, sizeof(stats));
-                printf("[AR_LIB] ADC:%d Level:%d Color:%d Beat:%d %s", 
+                USER_DEBUG_PRINTF("[AR_LIB] ADC:%d Level:%d Color:%d Beat:%d %s", 
                        adc, level, final_color_index, is_beat, stats);
             }
 #endif

@@ -5,6 +5,7 @@
 #include "app_main.h"
 #include "rf433_app.h"
 #include "led_strand_effect.h"
+#include "user_config.h"
 #include "WS2812FX.H"
 #include "one_wire.h"
 #include "btstack/btstack_typedef.h"

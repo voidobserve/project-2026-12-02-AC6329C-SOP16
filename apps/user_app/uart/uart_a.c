@@ -227,12 +227,12 @@ void uart_rx_handler_a(void)
     {
         len = uart_bus_a->read(_rx_buf, UART_FRAM_SIZE, 0);  //全部收齐
         _rx_len = len;
-        printf("[UART_APP]uart_rx:");
+        USER_DEBUG_PRINTF("[UART_APP]uart_rx:");
         put_buf(_rx_buf, _rx_len);
         if (len > UART_FRAM_SIZE)
         {
             len = 0;
-            printf("uart overflow\n");
+            USER_DEBUG_PRINTF("uart overflow\n");
         }
 
         uart_rx_flag = 1;
@@ -263,7 +263,7 @@ static void user_uart_isr_cb(void *ut_bus, u32 status)
     }
 }
 #elif (UART_DEV_USAGE_TEST_SEL == 2)
-#ifdef USER_DEBUG
+#if USER_DEBUG_LOG_ENABLE
 static void uart_buffer_print(uint8_t *tag, uint8_t *buffer, u32 size, u32 flags)
 {
     u32 offset = 0;
@@ -288,7 +288,7 @@ static void uart_buffer_print(uint8_t *tag, uint8_t *buffer, u32 size, u32 flags
         {
             if (rx_cmd_string_table[i].index == cmd_index)
             {
-                printf("%s <<< \e[31m\e[1m%s\e[0m\n", uart_print_buffer, rx_cmd_string_table[i].string);
+                USER_DEBUG_PRINTF("%s <<< \e[31m\e[1m%s\e[0m\n", uart_print_buffer, rx_cmd_string_table[i].string);
                 goto __finished;
             }
         }
@@ -301,16 +301,16 @@ static void uart_buffer_print(uint8_t *tag, uint8_t *buffer, u32 size, u32 flags
         {
             if (tx_cmd_string_table[i].index == cmd_index)
             {
-                printf("%s >>> \e[33m\e[1m%s\e[0m\n", uart_print_buffer, tx_cmd_string_table[i].string);
+                USER_DEBUG_PRINTF("%s >>> \e[33m\e[1m%s\e[0m\n", uart_print_buffer, tx_cmd_string_table[i].string);
                 goto __finished;
             }
         }
     }
 
     if (flags == 0)
-        printf("%s\n", uart_print_buffer);
+        USER_DEBUG_PRINTF("%s\n", uart_print_buffer);
     else
-        printf("%s !!! UNKNOW CMD\n", uart_print_buffer);
+        USER_DEBUG_PRINTF("%s !!! UNKNOW CMD\n", uart_print_buffer);
 
 __finished:
     return;
@@ -326,7 +326,7 @@ static void uart_u_task(void *arg)
     uint8_t packet[10];
     uint32_t packet_len = 0;
 
-    printf("uart_u_task start\n");
+    USER_DEBUG_PRINTF("uart_u_task start\n");
     while (1)
     {
 #if !UART_DEV_TEST_MULTI_BYTE
@@ -335,7 +335,7 @@ static void uart_u_task(void *arg)
         if (ret)
         {
             uart_rxcnt = 1;
-            printf("get_byte: %02x\n", uart_rxbuf[0]);
+            USER_DEBUG_PRINTF("get_byte: %02x\n", uart_rxbuf[0]);
             uart_bus->putbyte(uart_rxbuf[0]);
         }
 #else
@@ -343,7 +343,7 @@ static void uart_u_task(void *arg)
         uart_rxcnt = uart_bus->read(_rx_buf, UART_CBUF_SIZE, 0);
         if (uart_rxcnt)
         {
-#ifdef USER_DEBUG
+#if USER_DEBUG_LOG_ENABLE
             // uart_buffer_print("UART_RX", _rx_buf, uart_rxcnt, 0);
 #endif
 
@@ -357,7 +357,7 @@ static void uart_u_task(void *arg)
                 rx_ptr += (uart_rxcnt - less_len);
                 uart_rxcnt -= (uart_rxcnt - less_len);
 
-#ifdef USER_DEBUG
+#if USER_DEBUG_LOG_ENABLE
                 // uart_buffer_print("UART_RX_PACKET", packet, packet_len, 0);
 #endif
                 uart_key_handle(packet, packet_len);
@@ -396,7 +396,7 @@ int ct_uart_init_a(u32 baud)
 
     if (uart_bus_a != NULL)
     {
-        printf("uart_dev_open() success\n");
+        USER_DEBUG_PRINTF("uart_dev_open() success\n");
 #if (UART_DEV_USAGE_TEST_SEL == 2)
         os_task_create(uart_u_task, (void *)uart_bus_a, 31, 512, 0, "uart_u_task");
 #endif
@@ -415,7 +415,7 @@ u16 uart_a_send_api(uint8_t *data, u16 len)
 {
     if (uart_bus_a)
     {
-#ifdef USER_DEBUG
+#if USER_DEBUG_LOG_ENABLE
         uart_buffer_print("UART_TX_PACKET", data, len, 0x40000000 | ((data[2] << 8) & 0xFF00) | ((data[3]) & 0xFF));
 #endif
         uart_bus_a->write(data, len);
@@ -483,7 +483,7 @@ void uart_key_handle(uint8_t *buffer, uint32_t len)
     // 协议头和CRC校验
     if (buffer[0] == 0xEA)
     {
-#ifdef USER_DEBUG
+#if USER_DEBUG_LOG_ENABLE
         if (buffer[2] != 0x04)  // 屏蔽能量数据
             uart_buffer_print("UART_RX_PACKET", buffer, len, 0x80000000 | ((buffer[2] << 8) & 0xFF00) | ((buffer[3]) & 0xFF));
 #endif
@@ -549,7 +549,7 @@ void uart_key_handle(uint8_t *buffer, uint32_t len)
 
                 case 0x09: // 中间段频谱换款（2110）；原 2100 此处为预留
                     mid_spectrum_style_next();
-                    printf("mid spectrum style = %d\n", mid_spectrum_get_style());
+                    USER_DEBUG_PRINTF("mid spectrum style = %d\n", mid_spectrum_get_style());
                     break;
 
                 case 0x0A: // 亮度调节
@@ -672,7 +672,7 @@ void uart_key_handle(uint8_t *buffer, uint32_t len)
                 break;
 
             case 0x11: // 配对
-                printf("遥控配对");
+                USER_DEBUG_PRINTF("遥控配对");
                 enable_pair = 1;
                 extern u16 pair_cnt;
                 pair_cnt = 0;
@@ -912,7 +912,7 @@ enum {
  */
 void aoweisi_app_remap_uart_cmd(u8 index)
 {
-    printf("%s\n", __func__);
+    USER_DEBUG_PRINTF("%s\n", __func__);
     
     switch (index)
     {

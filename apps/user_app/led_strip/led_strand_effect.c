@@ -10,6 +10,7 @@
 #include "led_strand_effect.h"
 #include "WS2812FX.H"
 #include "ws2812fx_effect.h"
+#include "user_config.h"
 #include "Adafruit_NeoPixel.H"
 #include "tuya_ble_type.h"
 #include "asm/mcpwm.h"
@@ -220,9 +221,9 @@ void soft_turn_on_the_light(void)   //软开灯处理
     // fc_effect.led1_on_off_flag = DEVICE_ON; //幻彩灯开关
     
     // 恢复主机关机前记录的状态
-    printf("rgbw on_off: %d -> %d\n", fc_effect.rgbw_on_off_flag, fc_effect.last_rgbw_on_off_flag);
-    printf("led  on_off: %d -> %d\n", fc_effect.led_on_off_flag, fc_effect.last_led_on_off_flag);
-    printf("led1 on_off: %d -> %d\n", fc_effect.led1_on_off_flag, fc_effect.last_led1_on_off_flag);
+    USER_DEBUG_PRINTF("rgbw on_off: %d -> %d\n", fc_effect.rgbw_on_off_flag, fc_effect.last_rgbw_on_off_flag);
+    USER_DEBUG_PRINTF("led  on_off: %d -> %d\n", fc_effect.led_on_off_flag, fc_effect.last_led_on_off_flag);
+    USER_DEBUG_PRINTF("led1 on_off: %d -> %d\n", fc_effect.led1_on_off_flag, fc_effect.last_led1_on_off_flag);
     fc_effect.rgbw_on_off_flag = fc_effect.last_rgbw_on_off_flag;
     fc_effect.led_on_off_flag = fc_effect.last_led_on_off_flag;
     fc_effect.led1_on_off_flag = fc_effect.last_led1_on_off_flag;
@@ -232,7 +233,7 @@ void soft_turn_on_the_light(void)   //软开灯处理
     // ledreset_f = 2;  // 在aws_rgb_mode_update()内会先跑开机灯光效果，完成后会自动调用当前的幻彩灯效果
     aws_rgb_mode_update(2);  // 更新灯光+跑开机灯光效果
 
-    printf("soft_turn_on_the_light\n");
+    USER_DEBUG_PRINTF("soft_turn_on_the_light\n");
 
     if (fc_effect.led_on_off_flag == DEVICE_ON || fc_effect.led1_on_off_flag == DEVICE_ON)
     {
@@ -283,12 +284,12 @@ void soft_turn_off_lights(void) //软关灯处理
     fc_effect.led1_on_off_flag = DEVICE_OFF; //幻彩灯开关
     fb_rf433_music_on_off(0);
 
-    printf("rgbw on_off: %d -> %d\n", fc_effect.last_rgbw_on_off_flag, fc_effect.rgbw_on_off_flag);
-    printf("led  on_off: %d -> %d\n", fc_effect.last_led_on_off_flag, fc_effect.led_on_off_flag);
-    printf("led1 on_off: %d -> %d\n", fc_effect.last_led1_on_off_flag, fc_effect.led1_on_off_flag);
+    USER_DEBUG_PRINTF("rgbw on_off: %d -> %d\n", fc_effect.last_rgbw_on_off_flag, fc_effect.rgbw_on_off_flag);
+    USER_DEBUG_PRINTF("led  on_off: %d -> %d\n", fc_effect.last_led_on_off_flag, fc_effect.led_on_off_flag);
+    USER_DEBUG_PRINTF("led1 on_off: %d -> %d\n", fc_effect.last_led1_on_off_flag, fc_effect.led1_on_off_flag);
 
     WS2812FX_stop();
-    printf("soft_turn_off_light!!\n");
+    USER_DEBUG_PRINTF("soft_turn_off_light!!\n");
 }
 
 
@@ -1353,7 +1354,7 @@ void speed_fast(void)
     }
     ls_scene_effect();
 
-    printf("fc_effect.dream_scene.speed  = %d", fc_effect.dream_scene.speed);
+    USER_DEBUG_PRINTF("fc_effect.dream_scene.speed  = %d", fc_effect.dream_scene.speed);
     ls_scene_effect();
     /* 2110：调速度这条路径不经过 set_fc_effect()，段1 要在这里补挂，否则中间段被情景动画抢走 */
     mid_spectrum_attach();
@@ -1370,7 +1371,7 @@ void speed_slow(void)
         fc_effect.dream_scene.speed = 500;
 
     }
-    printf("fc_effect.dream_scene.speed  = %d", fc_effect.dream_scene.speed);
+    USER_DEBUG_PRINTF("fc_effect.dream_scene.speed  = %d", fc_effect.dream_scene.speed);
     ls_scene_effect();
     /* 2110：同上，调速度后补挂段1 频谱 */
     mid_spectrum_attach();
@@ -1397,7 +1398,7 @@ void bright_plus(void)
     WS2812FX_trigger();
 
     save_user_data_area3();
-    printf("\n fc_effect.b = %d", fc_effect.b);
+    USER_DEBUG_PRINTF("\n fc_effect.b = %d", fc_effect.b);
 }
 
 void bright_sub(void)
@@ -1408,7 +1409,7 @@ void bright_sub(void)
     WS2812FX_trigger();
 
     save_user_data_area3();
-    printf("\n fc_effect.b = %d", fc_effect.b);
+    USER_DEBUG_PRINTF("\n fc_effect.b = %d", fc_effect.b);
 }
 
 
@@ -1697,7 +1698,7 @@ void aws_pixels_static_mode_change(u8 dir)
     fc_effect.dream_scene.rgb[0].b = (yaokong_color) & 0xff;
 
     set_fc_effect();
-    printf("fc_effect.huancai_color_i = %d", fc_effect.huancai_color_i);
+    USER_DEBUG_PRINTF("fc_effect.huancai_color_i = %d", fc_effect.huancai_color_i);
 }
 
 // 设置fc_effect.rgbw_scene.rgb的颜色池
@@ -1895,7 +1896,7 @@ void aws_pixels_dynamic_mode_change(u8 dir)
         }
     }
 
-    printf("aws_pixels_dynamic_mode_change, color_i = %d", fc_effect.color_i);
+    USER_DEBUG_PRINTF("aws_pixels_dynamic_mode_change, color_i = %d", fc_effect.color_i);
 
     switch (fc_effect.color_i)
     {
@@ -2099,7 +2100,7 @@ void aws_pixels_dynamic_mode_change(u8 dir)
 //恢复灯光的默认状态
 void rf433_reset_mode(void)
 {
-    printf("rf433_reset_mode");
+    USER_DEBUG_PRINTF("rf433_reset_mode");
     // ledreset_f = 0;
     fc_effect.rgbw.r = 0;
     fc_effect.rgbw.g = 0;
@@ -2665,25 +2666,25 @@ void set_fc_effect(void)
         switch (fc_effect.Now_state)
         {
         case IS_light_scene:
-            printf("当前效果状态: 炫彩情景");
+            USER_DEBUG_PRINTF("当前效果状态: 炫彩情景");
             break;
         case ACT_TY_PAIR:
-            printf("当前效果状态: 配对效果");
+            USER_DEBUG_PRINTF("当前效果状态: 配对效果");
             break;
         case ACT_CUSTOM:
-            printf("当前效果状态: 自定义效果");
+            USER_DEBUG_PRINTF("当前效果状态: 自定义效果");
             break;
         case IS_light_music:
-            printf("当前效果状态: 音乐律动");
+            USER_DEBUG_PRINTF("当前效果状态: 音乐律动");
             break;
         case IS_smear_adjust:
-            printf("当前效果状态: 涂抹功能");
+            USER_DEBUG_PRINTF("当前效果状态: 涂抹功能");
             break;
         case IS_STATIC:
-            printf("当前效果状态: 静态模式");
+            USER_DEBUG_PRINTF("当前效果状态: 静态模式");
             break;
         default:
-            printf("当前效果状态: 其他");
+            USER_DEBUG_PRINTF("当前效果状态: 其他");
             break;
         }
         

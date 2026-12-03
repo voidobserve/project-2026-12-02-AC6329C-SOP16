@@ -44,18 +44,18 @@ void read_flash_device_status_init(void)
     }
     else
     {
-        printf("\n flash_size=%d", sizeof(fc_effect_t));
+        USER_DEBUG_PRINTF("\n flash_size=%d", sizeof(fc_effect_t));
         memcpy((u8 *)(&fc_effect), (u8 *)(&save_flash3.fc_save), sizeof(fc_effect_t));
 
         ble_state = save_flash3.ble_state;
         RF433_CODE = save_flash3.rf433_code;
         RF433_CODE2 = save_flash3.rf433_code2;
     }
-    printf("vm read rgbw on_off: l%d , n%d\n", save_flash3.fc_save.last_rgbw_on_off_flag, save_flash3.fc_save.rgbw_on_off_flag);
-    printf("vm read led  on_off: l%d , n%d\n", save_flash3.fc_save.last_led_on_off_flag, save_flash3.fc_save.led_on_off_flag);
-    printf("vm read led1 on_off: l%d , n%d\n", save_flash3.fc_save.last_led1_on_off_flag, save_flash3.fc_save.led1_on_off_flag);
+    USER_DEBUG_PRINTF("vm read rgbw on_off: l%d , n%d\n", save_flash3.fc_save.last_rgbw_on_off_flag, save_flash3.fc_save.rgbw_on_off_flag);
+    USER_DEBUG_PRINTF("vm read led  on_off: l%d , n%d\n", save_flash3.fc_save.last_led_on_off_flag, save_flash3.fc_save.led_on_off_flag);
+    USER_DEBUG_PRINTF("vm read led1 on_off: l%d , n%d\n", save_flash3.fc_save.last_led1_on_off_flag, save_flash3.fc_save.led1_on_off_flag);
 
-#ifdef USER_DEBUG
+#if USER_DEBUG_LOG_ENABLE
     RF433_CODE = 0xFFFF;
     RF433_CODE2 = 0xFFFF;
 #endif
@@ -96,7 +96,7 @@ void save_user_data_area3_deal(void)
     // if (save_user_data_area3_timeout_p100ms_count && --save_user_data_area3_timeout_p100ms_count == 0)
     if (save_user_data_area3_timeout_p10ms_count && --save_user_data_area3_timeout_p10ms_count == 0)
     {
-        printf("%s\n", __func__);
+        USER_DEBUG_PRINTF("%s\n", __func__);
 
         save_flash_t save_data;
         save_data.header = HEADER_VALUE;
@@ -105,9 +105,9 @@ void save_user_data_area3_deal(void)
         save_data.rf433_code2 = RF433_CODE2;
         memcpy((u8 *)(&save_data.fc_save), (u8 *)(&fc_effect), sizeof(fc_effect_t));
         syscfg_write(CFG_USER_LED_LEDGTH_DATA, (u8 *)(&save_data), sizeof(save_flash_t));
-        printf("rgbw on_off: l%d , n%d\n", save_data.fc_save.last_rgbw_on_off_flag, save_data.fc_save.rgbw_on_off_flag);
-        printf("led  on_off: l%d , n%d\n", save_data.fc_save.last_led_on_off_flag, save_data.fc_save.led_on_off_flag);
-        printf("led1 on_off: l%d , n%d\n", save_data.fc_save.last_led1_on_off_flag, save_data.fc_save.led1_on_off_flag);
+        USER_DEBUG_PRINTF("rgbw on_off: l%d , n%d\n", save_data.fc_save.last_rgbw_on_off_flag, save_data.fc_save.rgbw_on_off_flag);
+        USER_DEBUG_PRINTF("led  on_off: l%d , n%d\n", save_data.fc_save.last_led_on_off_flag, save_data.fc_save.led_on_off_flag);
+        USER_DEBUG_PRINTF("led1 on_off: l%d , n%d\n", save_data.fc_save.last_led1_on_off_flag, save_data.fc_save.led1_on_off_flag);
     }
 }
 #endif

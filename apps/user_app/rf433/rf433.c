@@ -199,7 +199,7 @@ void user_timer_init(void)
 	u32 prd_cnt;
 	u8 index;
 
-	printf("********* user_timer_init **********\n");
+	USER_DEBUG_PRINTF("********* user_timer_init **********\n");
 	for (index = 0; index < (sizeof(timer_div) / sizeof(timer_div[0])); index++)
 	{
         prd_cnt = TIMER_UNIT * (APP_TIMER_CLK / 20000) / timer_div[index];

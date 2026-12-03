@@ -188,6 +188,7 @@ void aws_rgb_mode_update(uint8_t power_sw_flag);
 extern u8  mid_music_level;             /* 0~20 档，主控串口 0x0400 音乐能量换算后的档位 */
 extern u16 mid_music_idle_ms;           /* 距上一帧能量信号的 10ms 计数 */
 extern u8  mid_spectrum_i;              /* 当前频谱款式 0~4 */
+extern uint16_t mid_dbg_adc;                 /* 最近一帧原始能量，仅调试打印用 */
 
 void mid_music_feed(u8 level);          /* 收到能量帧时调用，刷新档位并清空闲计数 */
 void mid_music_update(u16 adc);         /* 串口 0x04 能量原值 → 0~20 档 → feed（led_strip_voice.c） */

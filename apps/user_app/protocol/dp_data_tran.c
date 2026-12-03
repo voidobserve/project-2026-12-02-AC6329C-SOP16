@@ -10,6 +10,7 @@ DP协议转置，提取DP点有效数据
 #include "paint_tool.h"
 #include "dp_data_tran.h"
 #include "led_strand_effect.h"
+#include "user_config.h"
 #include "ble_trans_profile.h"
 #include "led_strand_effect.h"
 #include "WS2812FX.H"
@@ -98,7 +99,7 @@ unsigned short dp_extract_data_handle(unsigned char *buff)
     switch (dp_data_header.id)
     {
     case DPID_SWITCH_LED://开关(可下发可上报)
-        printf("\r\n DPID_SWITCH_LED");
+        USER_DEBUG_PRINTF("\r\n DPID_SWITCH_LED");
 
         fc_effect.on_off_flag = buff[4];
         if (fc_effect.on_off_flag == DEVICE_ON)
@@ -114,8 +115,8 @@ unsigned short dp_extract_data_handle(unsigned char *buff)
     case DPID_WORK_MODE://工作模式(可下发可上报)
         dp_work_mode.mode = buff[4];
 
-        printf("dp_work_mode.mode = %d\r\n", dp_work_mode.mode);
-        printf("\r\n");
+        USER_DEBUG_PRINTF("dp_work_mode.mode = %d\r\n", dp_work_mode.mode);
+        USER_DEBUG_PRINTF("\r\n");
 
         break;
 
@@ -175,9 +176,9 @@ unsigned short dp_extract_data_handle(unsigned char *buff)
             fc_effect.dream_scene.rgb[num].g = buff[9 + num * 3];
             fc_effect.dream_scene.rgb[num].b = buff[10 + num * 3];
         }
-        printf("\n fc_effect.dream_scene.c_n=%d", fc_effect.dream_scene.c_n);
+        USER_DEBUG_PRINTF("\n fc_effect.dream_scene.c_n=%d", fc_effect.dream_scene.c_n);
         printf_buf(fc_effect.dream_scene.rgb, fc_effect.dream_scene.c_n * sizeof(color_t));
-        printf("\n fc_effect.dream_scene.direction=%d", fc_effect.dream_scene.direction);
+        USER_DEBUG_PRINTF("\n fc_effect.dream_scene.direction=%d", fc_effect.dream_scene.direction);
         set_fc_effect();
         break;
 
@@ -191,8 +192,8 @@ unsigned short dp_extract_data_handle(unsigned char *buff)
         dp_lednum_set.lednum <<= 8;
         dp_lednum_set.lednum |= buff[7];
 
-        printf("dp_lednum_set.lednum = %d\r\n", dp_lednum_set.lednum);
-        printf("\r\n");
+        USER_DEBUG_PRINTF("dp_lednum_set.lednum = %d\r\n", dp_lednum_set.lednum);
+        USER_DEBUG_PRINTF("\r\n");
 
         //效果参数
         fc_effect.led_num = dp_lednum_set.lednum;
@@ -370,7 +371,7 @@ void parse_zd_data(unsigned char *LedCommand)
         //---------------------------------接收到开灯命令-----------------------------------
         if (LedCommand[0] == 0x01 && LedCommand[1] == 0x01)
         {
-            printf("\n switch ins");
+            USER_DEBUG_PRINTF("\n switch ins");
             extern void set_on_off_led(u8 on_off);
             set_on_off_led(LedCommand[2]);
         }
