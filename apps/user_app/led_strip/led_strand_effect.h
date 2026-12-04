@@ -79,9 +79,9 @@ typedef enum
 
 
   MODE_REBOUND_FLOW = 101,
-  MODE_AOWEISI_1 = 102,
-  MODE_AOWEISI_2 = 103,
-  MODE_AOWEISI_3 = 104,
+  MODE_SPECIAL_1 = 102,
+  MODE_SPECIAL_2 = 103,
+  MODE_SPECIAL_3 = 104,
 
 
 
@@ -184,11 +184,34 @@ void aws_rgb_mode_update(uint8_t power_sw_flag);
 #define MID_SPEC_STYLE_NUM      5       /* 方案一~方案五 */
 #define MID_MUSIC_TIMEOUT_MS    500     /* 超过这个时间没有能量帧就整段全黑 */
 #define MID_SPEC_ROTATE_MS      30000   /* 自动轮播间隔；到点后等频谱段全黑才真正换款 */
+#define MID_HOLD_MS             100     /* 没有新能量超过这个时间就开始回落（不再定格） */
+
+/* 满格基准：
+   MID_GAIN_ADAPTIVE = 0  固定分档（默认），level 到 MID_SPEC_FULL_LEVEL 就满格
+   MID_GAIN_ADAPTIVE = 1  自适应：按最近几秒的峰值归一，峰那一帧一定满格
+   注意：自适应等于自动音量，小声也会满格；要"声音大灯才高"就保持 0 */
+#define MID_GAIN_ADAPTIVE       0
+#if MID_GAIN_ADAPTIVE
+#define MID_SPEC_FULL_LEVEL     20      /* 自适应：峰值 = 满格 */
+#define MID_ADC_FLOOR           200     /* 底噪门限，低于它按静音处理 */
+#define MID_PEAK_DECAY          512     /* 峰值每 10ms 衰减 1/512，约 3.5s 半衰 */
+#else
+#define MID_SPEC_FULL_LEVEL     12      /* 固定：level 12~20 都满格（日志实测推荐值） */
+#endif
+
+/* 柱子按多少颗映射：
+   物理颗数暂时不确定（中间段实测 ≥30、可能 40），段长 USER_WS2812_SEGMENT_1_LEN 按最大值配，
+   保证每一颗灯都被写（写少了多出来的灯会保留上电随机色）；柱高只按这个值映射，
+   多出来的坑位一直黑着，不影响观感。物理确认后把它改成实际颗数即可。 */
+#define MID_SPEC_BAR_LEN        30
+/* 柱子至少这么高才画白色峰值点：太矮时一颗白点浮在顶上，低能量时整段看着发白 */
+#define MID_SPEC_PEAK_MIN_H     6
 
 extern u8  mid_music_level;             /* 0~20 档，主控串口 0x0400 音乐能量换算后的档位 */
 extern u16 mid_music_idle_ms;           /* 距上一帧能量信号的 10ms 计数 */
 extern u8  mid_spectrum_i;              /* 当前频谱款式 0~4 */
 extern uint16_t mid_dbg_adc;                 /* 最近一帧原始能量，仅调试打印用 */
+extern uint16_t mid_peak_adc;                /* 自适应满格基准（MID_GAIN_ADAPTIVE=1 时用） */
 
 void mid_music_feed(u8 level);          /* 收到能量帧时调用，刷新档位并清空闲计数 */
 void mid_music_update(u16 adc);         /* 串口 0x04 能量原值 → 0~20 档 → feed（led_strip_voice.c） */

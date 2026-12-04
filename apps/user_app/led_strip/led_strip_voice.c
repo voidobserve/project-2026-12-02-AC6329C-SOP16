@@ -617,12 +617,24 @@ void mid_music_update(u16 adc)
 
     mid_dbg_adc = adc;             /* 只给调试打印看，不影响换算 */
 
-    if (adc <= 10)                 /* 静音：按无声处理，立即全黑 */
+    if (adc <= 10)                 /* 静音：按无声处理 */
     {
         mid_music_feed(0);
         return;
     }
 
+#if MID_GAIN_ADAPTIVE
+    /* 自适应基准：峰按"快跟涨、慢回落"跟踪（回落放在 mid_music_tick 的 10ms 里） */
+    if (adc > mid_peak_adc) mid_peak_adc = adc;
+    if (mid_peak_adc < MID_ADC_FLOOR)
+    {
+        mid_music_feed(0);        /* 底噪，按静音处理，避免把噪声放大到满格 */
+        return;
+    }
+    i = (uint8_t)((uint32_t)adc * 20 / mid_peak_adc);
+    if (i > 20) i = 20;
+    mid_music_feed(i);
+#else
     for (i = 0; i < 21; i++)
     {
         if (music_voice[i] > adc)
@@ -633,6 +645,7 @@ void mid_music_update(u16 adc)
     }
 
     mid_music_feed(20);            /* 超过阈值表顶端，按最高档 */
+#endif
 }
 
 /* ============================================================================

@@ -418,29 +418,29 @@ void jump_mutil_c(void)
     WS2812FX_trigger();
 }
 
-//奥威斯的开机跳变效果
-void aoweisi_kaiji_xiaoguo(void)
+//开机跳变效果
+void led_poweron_play(void)
 {
-    uint32_t aoweisi_colors[3];
-    color_t aoweisi_c[3];
+    uint32_t scene_colors[3];
+    color_t scene_c[3];
     uint8_t i;
-    aoweisi_c[0].r = (RED >> 16) & 0xff;
-    aoweisi_c[0].g = (RED >> 8) & 0xff;
-    aoweisi_c[0].b = (RED >> 0) & 0xff;
-    aoweisi_c[1].r = (GREEN >> 16) & 0xff;
-    aoweisi_c[1].g = (GREEN >> 8) & 0xff;
-    aoweisi_c[1].b = (GREEN >> 0) & 0xff;
-    aoweisi_c[2].r = (BLUE >> 16) & 0xff;
-    aoweisi_c[2].g = (BLUE >> 8) & 0xff;
-    aoweisi_c[2].b = (BLUE >> 0) & 0xff;
+    scene_c[0].r = (RED >> 16) & 0xff;
+    scene_c[0].g = (RED >> 8) & 0xff;
+    scene_c[0].b = (RED >> 0) & 0xff;
+    scene_c[1].r = (GREEN >> 16) & 0xff;
+    scene_c[1].g = (GREEN >> 8) & 0xff;
+    scene_c[1].b = (GREEN >> 0) & 0xff;
+    scene_c[2].r = (BLUE >> 16) & 0xff;
+    scene_c[2].g = (BLUE >> 8) & 0xff;
+    scene_c[2].b = (BLUE >> 0) & 0xff;
     fc_effect.dream_scene.c_n = 3;
-    extern uint16_t aoweisi_kaiji_c_jump(void);
-    extern uint16_t aoweisi_kaiji_c_jump2(void);
+    extern uint16_t led_poweron_jump(void);
+    extern uint16_t led_poweron_jump2(void);
     WS2812FX_setSegment_colorOptions(
         USER_SEGMENT1_INDEX,                            // 第N段
         user_led_segments[USER_SEGMENT1_INDEX].start,   // 起始位置
         user_led_segments[USER_SEGMENT1_INDEX].end,     // 结束位置
-        &aoweisi_kaiji_c_jump,       //效果
+        &led_poweron_jump,       //效果
         0,                                      //颜色，WS2812FX_setColors设置
         fc_effect.dream_scene.speed,            //速度
         SIZE_MEDIUM);                           //选项，这里像素点大小：3
@@ -449,7 +449,7 @@ void aoweisi_kaiji_xiaoguo(void)
         USER_SEGMENT2_INDEX,                            // 第N段
         user_led_segments[USER_SEGMENT2_INDEX].start,   // 起始位置
         user_led_segments[USER_SEGMENT2_INDEX].end,     // 结束位置
-        &aoweisi_kaiji_c_jump2,       //效果
+        &led_poweron_jump2,       //效果
         0,                                      //颜色，WS2812FX_setColors设置
         fc_effect.dream_scene.speed,            //速度
         SIZE_MEDIUM);                           //选项，这里像素点大小：3
@@ -459,11 +459,11 @@ void aoweisi_kaiji_xiaoguo(void)
 
     for (i = 0; i < 3; i++)
     {
-        aoweisi_colors[i] = aoweisi_c[i].r << 16 | aoweisi_c[i].g << 8 | aoweisi_c[i].b;
+        scene_colors[i] = scene_c[i].r << 16 | scene_c[i].g << 8 | scene_c[i].b;
     }
 
-    WS2812FX_setColors(1, aoweisi_colors);
-    WS2812FX_setColors(2, aoweisi_colors);
+    WS2812FX_setColors(1, scene_colors);
+    WS2812FX_setColors(2, scene_colors);
 
     WS2812FX_start();
     WS2812FX_trigger();
@@ -490,16 +490,16 @@ void standard_jump(void)
     WS2812FX_trigger();
 }
 
-//奥威斯跳变  固定速度2秒跳一次
-void aoweisi_jump(void)
+//跳变，固定速度 2 秒跳一次
+void led_scene_jump(void)
 {
-    extern uint16_t aoweisi_mutil_c_jump(void);
+    extern uint16_t led_scene_multi_color_jump(void);
     // WS2812FX_stop(); //不能加，加了会灭全部幻彩灯，客户不想要
     WS2812FX_setSegment_colorOptions(
         USER_SEGMENT1_INDEX,                            // 第N段
         user_led_segments[USER_SEGMENT1_INDEX].start,   // 起始位置
         user_led_segments[USER_SEGMENT1_INDEX].end,     // 结束位置
-        &aoweisi_mutil_c_jump,       //效果
+        &led_scene_multi_color_jump,       //效果
         0,                                      //颜色，WS2812FX_setColors设置
         2000,            //速度
         0);                           //选项，这里像素点大小：3
@@ -508,7 +508,7 @@ void aoweisi_jump(void)
         USER_SEGMENT2_INDEX,                            // 第N段
         user_led_segments[USER_SEGMENT2_INDEX].start,   // 起始位置
         user_led_segments[USER_SEGMENT2_INDEX].end,     // 结束位置
-        &aoweisi_mutil_c_jump,       //效果
+        &led_scene_multi_color_jump,       //效果
         0,                                      //颜色，WS2812FX_setColors设置
         2000,            //速度
         0);                           //选项，这里像素点大小：3
@@ -569,7 +569,7 @@ void mutil_c_grandual(void)
 }
 
 
-void aoweisi_mutil_c_grandual(void)
+void led_scene_multi_color_gradual(void)
 {
 
 
@@ -1183,8 +1183,8 @@ void close_mode(void)
 void dot_running(void)
 {
     uint8_t option;
-    extern uint16_t aoweisi_dot_running1(void);
-    extern uint16_t aoweisi_dot_running2(void);
+    extern uint16_t led_scene_dot_running1(void);
+    extern uint16_t led_scene_dot_running2(void);
 
     // 正向
     if (fc_effect.dream_scene.direction == IS_forward)
@@ -1201,7 +1201,7 @@ void dot_running(void)
         USER_SEGMENT1_INDEX,                            // 第N段
         user_led_segments[USER_SEGMENT1_INDEX].start,   // 起始位置
         user_led_segments[USER_SEGMENT1_INDEX].end,     // 结束位置
-        &aoweisi_dot_running1,        //效果
+        &led_scene_dot_running1,        //效果
         0,                                      //颜色，WS2812FX_setColors设置
         fc_effect.dream_scene.speed,            //速度
         option);                                //选项，这里像素点大小：3,反向/反向
@@ -1211,7 +1211,7 @@ void dot_running(void)
         USER_SEGMENT2_INDEX,                            // 第N段
         user_led_segments[USER_SEGMENT2_INDEX].start,   // 起始位置
         user_led_segments[USER_SEGMENT2_INDEX].end,     // 结束位置
-        &aoweisi_dot_running2,        //效果
+        &led_scene_dot_running2,        //效果
         0,                                      //颜色，WS2812FX_setColors设置
         fc_effect.dream_scene.speed,            //速度
         option);                                //选项，这里像素点大小：3,反向/反向
@@ -1226,11 +1226,11 @@ void dot_running(void)
     WS2812FX_trigger();
 }
 
-//奥威斯
-void aoweisi_running(void)
+//
+void led_scene_running(void)
 {
     uint8_t option;
-    extern uint16_t aoweisi_dot_running(void);
+    extern uint16_t led_scene_dot_running(void);
     fc_effect.dream_scene.direction = IS_forward;
     // 正向
     if (fc_effect.dream_scene.direction == IS_forward)
@@ -1247,7 +1247,7 @@ void aoweisi_running(void)
         USER_SEGMENT1_INDEX,                            // 第N段
         user_led_segments[USER_SEGMENT1_INDEX].start,   // 起始位置
         user_led_segments[USER_SEGMENT1_INDEX].end,     // 结束位置
-        &aoweisi_dot_running,        //效果
+        &led_scene_dot_running,        //效果
         0,                                      //颜色，WS2812FX_setColors设置
         fc_effect.dream_scene.speed,            //速度
         option);                                //选项，这里像素点大小：3,反向/反向
@@ -1909,7 +1909,7 @@ void aws_pixels_dynamic_mode_change(u8 dir)
         fc_effect.Now_state = IS_light_scene;
         break;
 
-    case 1:  // 奥威斯调用 七色循环呼吸
+    case 1:  // 七色循环呼吸
         ls_set_color(0, RED);
         ls_set_color(1, GREEN);
         ls_set_color(2, BLUE);
@@ -1922,7 +1922,7 @@ void aws_pixels_dynamic_mode_change(u8 dir)
         fc_effect.Now_state = IS_light_scene;
         break;
 
-    case 2:  // 奥威斯调用 七彩渐变
+    case 2:  // 七彩渐变
         ls_set_color(0, RED);
         ls_set_color(1, GREEN);
         ls_set_color(2, BLUE);
@@ -2020,7 +2020,7 @@ void aws_pixels_dynamic_mode_change(u8 dir)
         fc_effect.Now_state = IS_light_scene;
         break;
 
-    case 7:  // 奥威斯4321特殊
+    case 7:  // 特殊效果
         ls_set_color(0, RED);
         ls_set_color(1, GREEN);
         ls_set_color(2, BLUE);
@@ -2029,7 +2029,7 @@ void aws_pixels_dynamic_mode_change(u8 dir)
         fc_effect.Now_state = IS_light_scene;
         break;
 
-    case 8:  // 奥威斯4321特殊
+    case 8:  // 特殊效果
         ls_set_color(0, RED);
         ls_set_color(1, GREEN);
         ls_set_color(2, BLUE);
@@ -2038,7 +2038,7 @@ void aws_pixels_dynamic_mode_change(u8 dir)
         fc_effect.Now_state = IS_light_scene;
         break;
 
-    case 9:  //奥威斯4321特殊
+    case 9:  //特殊效果
         ls_set_color(0, RED);
         ls_set_color(1, GREEN);
         ls_set_color(2, BLUE);
@@ -2047,11 +2047,11 @@ void aws_pixels_dynamic_mode_change(u8 dir)
         ls_set_color(5, MAGENTA);
         ls_set_color(6, WHITE);
         fc_effect.dream_scene.c_n = 7;
-        fc_effect.dream_scene.change_type = MODE_AOWEISI_1;
+        fc_effect.dream_scene.change_type = MODE_SPECIAL_1;
         fc_effect.Now_state = IS_light_scene;
         break;
 
-    case 10:  // 奥威斯4321特殊
+    case 10:  // 特殊效果
         ls_set_color(0, RED);
         ls_set_color(1, GREEN);
         ls_set_color(2, BLUE);
@@ -2060,11 +2060,11 @@ void aws_pixels_dynamic_mode_change(u8 dir)
         ls_set_color(5, MAGENTA);
         ls_set_color(6, WHITE);
         fc_effect.dream_scene.c_n = 7;
-        fc_effect.dream_scene.change_type = MODE_AOWEISI_2;
+        fc_effect.dream_scene.change_type = MODE_SPECIAL_2;
         fc_effect.Now_state = IS_light_scene;
         break;
 
-    case 11:  // 奥威斯4321特殊   
+    case 11:  // 特殊效果   
         ls_set_color(0, RED);
         ls_set_color(1, GREEN);
         ls_set_color(2, BLUE);
@@ -2073,7 +2073,7 @@ void aws_pixels_dynamic_mode_change(u8 dir)
         ls_set_color(5, MAGENTA);
         ls_set_color(6, WHITE);
         fc_effect.dream_scene.c_n = 7;
-        fc_effect.dream_scene.change_type = MODE_AOWEISI_3;
+        fc_effect.dream_scene.change_type = MODE_SPECIAL_3;
         fc_effect.Now_state = IS_light_scene;
         break;
 
@@ -2315,7 +2315,7 @@ void aws_rgb_mode_update(uint8_t power_sw_flag)
         {
             // ledreset_f = 0;
             set_bright(100);
-            aoweisi_kaiji_xiaoguo();
+            led_poweron_play();
         }
         if (power_sw_flag == 1 && fc_effect.led_on_off_flag == DEVICE_ON)
         {
@@ -2326,7 +2326,7 @@ void aws_rgb_mode_update(uint8_t power_sw_flag)
     }
 }
 
-void aoweisi_effect_1(void)
+void led_scene_special_1(void)
 {
     WS2812FX_stop();
     WS2812FX_setSegment_colorOptions(
@@ -2357,7 +2357,7 @@ void aoweisi_effect_1(void)
     WS2812FX_trigger();
 }
 
-void aoweisi_effect_2(void)
+void led_scene_special_2(void)
 {
     WS2812FX_stop();
     WS2812FX_setSegment_colorOptions(
@@ -2388,7 +2388,7 @@ void aoweisi_effect_2(void)
     WS2812FX_trigger();
 }
 
-void aoweisi_effect_3(void)
+void led_scene_special_3(void)
 {
     flash_flag = 1;
     flash_flag_1 = 1;
@@ -2429,7 +2429,7 @@ static void ls_scene_effect(void)
         strand_rainbow();
         break;
     case MODE_MUTIL_JUMP://跳变模式
-        aoweisi_kaiji_xiaoguo();
+        led_poweron_play();
         break;
     case MODE_MUTIL_BRAETH://呼吸模式
         strand_breath();
@@ -2450,13 +2450,13 @@ static void ls_scene_effect(void)
         mutil_seg_grandual();
         break;
     case MODE_JUMP:     //标准跳变
-        aoweisi_jump();
+        led_scene_jump();
         break;
     case MODE_STROBE:   //标准频闪
         ls_strobe();
         break;
     case MODE_MUTIL_C_GRADUAL:  //多段同时渐变
-        aoweisi_mutil_c_grandual();
+        led_scene_multi_color_gradual();
         break;
     case MODE_2_C_FIX_FLOW:      //两种颜色混色流水
         tow_color_fix_flow();
@@ -2483,7 +2483,7 @@ static void ls_scene_effect(void)
         close_mode();     //闭幕效果
         break;
     case MODE_DOT_RUNNING:     //跑动效果
-        dot_running();   //奥威斯调用
+        dot_running();   //
         break;
     case MODE_COLOR_METEOR:   //无背景颜色的流星
         color_meteor();
@@ -2498,7 +2498,7 @@ static void ls_scene_effect(void)
         rainbow_flow();
         break;
     case MODE_MUTIL_C_BREATH:
-        mutil_c_breath();  //多色循环呼吸  奥威斯调用
+        mutil_c_breath();  //多色循环呼吸  
         break;
     case MODE_REBOUND_FLOW: //反弹流水
         rebound_flow();
@@ -2506,14 +2506,14 @@ static void ls_scene_effect(void)
     case MODE_MUTILE_SUPERPOSITION:
         superposition_mutil_effect();
         break;
-    case MODE_AOWEISI_1:
-        aoweisi_effect_1();
+    case MODE_SPECIAL_1:
+        led_scene_special_1();
         break;
-    case MODE_AOWEISI_2:
-        aoweisi_effect_2();
+    case MODE_SPECIAL_2:
+        led_scene_special_2();
         break;
-    case MODE_AOWEISI_3:
-        aoweisi_effect_3();
+    case MODE_SPECIAL_3:
+        led_scene_special_3();
         break;
 
     default:
@@ -2632,7 +2632,7 @@ void music_effect(void)
  *
  * 先 removeActiveSegment 再 setSegment：段1 万一还被别的效果占着（例如开机动画、
  * 或者调速度那条直接调 ls_scene_effect() 的路径），先失活才能干净地换过来。
- * 注意频谱自己的柱高/颜色状态在 ws2812fx_effect.c 的 m_mid 里，不挂在 _seg_rt 上，
+ * 注意频谱自己的柱高/颜色状态在 ws2812fx_effect.c 的 mid_anim 里，不挂在 _seg_rt 上，
  * 所以切情景时柱高是**连续**的，不会从 0 重新长。
  */
 void mid_spectrum_attach(void)
@@ -2648,6 +2648,29 @@ void mid_spectrum_attach(void)
         10,                         // 10ms 一帧，跟能量帧同节拍
         SIZE_MEDIUM);
 
+#if LED_COUNT_TEST_ENABLE
+    /* 计数自检：两侧压成常黑，只剩中间段红色，方便数颗数 */
+    WS2812FX_setSegment_colorOptions(
+        USER_SEGMENT2_INDEX,
+        user_led_segments[USER_SEGMENT2_INDEX].start,
+        user_led_segments[USER_SEGMENT2_INDEX].end,
+        &WS2812FX_mode_static,
+        BLACK,
+        0,
+        0);
+#endif
+
+#if USER_DEBUG_LOG_ENABLE
+    USER_DEBUG_PRINTF("ATTACH seg1=%u..%u(len%u) seg2=%u..%u(len%u) total=%u\n",
+                      user_led_segments[USER_SEGMENT1_INDEX].start,
+                      user_led_segments[USER_SEGMENT1_INDEX].end,
+                      USER_WS2812_SEGMENT_1_LEN,
+                      user_led_segments[USER_SEGMENT2_INDEX].start,
+                      user_led_segments[USER_SEGMENT2_INDEX].end,
+                      USER_WS2812_SEGMENT_2_LEN,
+                      fc_effect.led_num);
+#endif
+
     WS2812FX_start();
     WS2812FX_trigger();
 }
@@ -2657,6 +2680,14 @@ u8 music_flag = 1;
 
 void set_fc_effect(void)
 {
+#if USER_DEBUG_LOG_ENABLE
+    USER_DEBUG_PRINTF("SET state=%u color_i=%u b=%u sbr=%u spd=%u on=%u led=%u led1=%u rgbw=%u\n",
+                      (uint8_t)fc_effect.Now_state, fc_effect.color_i, fc_effect.b,
+                      fc_effect.static_mode_brightness, fc_effect.dream_scene.speed,
+                      fc_effect.on_off_flag, fc_effect.led_on_off_flag,
+                      fc_effect.led1_on_off_flag, fc_effect.rgbw_on_off_flag);
+#endif
+
     if (fc_effect.on_off_flag == DEVICE_ON)
     {
         /* 切换效果前先清干净：让上一效果的所有段失活 + 清空像素缓冲(不发帧，不会闪黑)，
@@ -2722,7 +2753,7 @@ void set_fc_effect(void)
         }
 
         /* 2110：无论上面装配的是情景、音乐还是静态，段1（中间）都固定是频谱。
-           开机动画走的是 aoweisi_kaiji_xiaoguo()，不经过这里，所以上电那段
+           开机动画走的是 led_poweron_play()，不经过这里，所以上电那段
            中间段仍然跟着红→绿→蓝跳。 */
         mid_spectrum_attach();
     }

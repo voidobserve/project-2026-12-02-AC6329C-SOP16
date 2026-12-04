@@ -428,7 +428,7 @@ void parse_zd_data(unsigned char *LedCommand)
 
                     break;
 
-                case 0x0A:  //七彩渐变    奥威斯调用
+                case 0x0A:  //七彩渐变    
                     ls_set_color(0, RED);
                     ls_set_color(1, GREEN);
                     ls_set_color(2, BLUE);
@@ -441,7 +441,7 @@ void parse_zd_data(unsigned char *LedCommand)
                     fc_effect.Now_state = IS_light_scene;
                     break;
 
-                case 0x0B:   //奥威斯调用  七色循环呼吸
+                case 0x0B:   //七色循环呼吸
                     ls_set_color(0, RED);
                     ls_set_color(1, GREEN);
                     ls_set_color(2, BLUE);
@@ -543,7 +543,7 @@ void parse_zd_data(unsigned char *LedCommand)
                     // fc_effect.dream_scene.c_n = 1;
                     // fc_effect.Now_state = IS_light_scene;
 
-                    //奥威斯4321特殊
+                    //特殊效果
 
                     ls_set_color(0, RED);
                     ls_set_color(1, GREEN);
@@ -559,7 +559,7 @@ void parse_zd_data(unsigned char *LedCommand)
                     // fc_effect.dream_scene.c_n = 1;
                     // fc_effect.Now_state = IS_light_scene;
 
-                    //奥威斯4321特殊
+                    //特殊效果
                     ls_set_color(0, RED);
                     ls_set_color(1, GREEN);
                     ls_set_color(2, BLUE);
@@ -569,7 +569,7 @@ void parse_zd_data(unsigned char *LedCommand)
                     break;
 
                 case 0x18:
-                    //奥威斯4321特殊
+                    //特殊效果
 
                     ls_set_color(0, RED);
                     ls_set_color(1, GREEN);
@@ -579,7 +579,7 @@ void parse_zd_data(unsigned char *LedCommand)
                     ls_set_color(5, MAGENTA);
                     ls_set_color(6, WHITE);
                     fc_effect.dream_scene.c_n = 7;
-                    fc_effect.dream_scene.change_type = MODE_AOWEISI_1;
+                    fc_effect.dream_scene.change_type = MODE_SPECIAL_1;
                     fc_effect.Now_state = IS_light_scene;
 
                     // ls_set_color(0, GREEN);
@@ -589,7 +589,7 @@ void parse_zd_data(unsigned char *LedCommand)
                     break;
 
                 case 0x19:
-                    //奥威斯4321特殊
+                    //特殊效果
                     ls_set_color(0, RED);
                     ls_set_color(1, GREEN);
                     ls_set_color(2, BLUE);
@@ -598,7 +598,7 @@ void parse_zd_data(unsigned char *LedCommand)
                     ls_set_color(5, MAGENTA);
                     ls_set_color(6, WHITE);
                     fc_effect.dream_scene.c_n = 7;
-                    fc_effect.dream_scene.change_type = MODE_AOWEISI_2;
+                    fc_effect.dream_scene.change_type = MODE_SPECIAL_2;
                     fc_effect.Now_state = IS_light_scene;
                     // ls_set_color(0, CYAN);
                     // fc_effect.dream_scene.change_type = MODE_STROBE;
@@ -607,7 +607,7 @@ void parse_zd_data(unsigned char *LedCommand)
                     break;
 
                 case 0x1a:
-                    //奥威斯4321特殊   
+                    //特殊效果   
                     ls_set_color(0, RED);
                     ls_set_color(1, GREEN);
                     ls_set_color(2, BLUE);
@@ -616,7 +616,7 @@ void parse_zd_data(unsigned char *LedCommand)
                     ls_set_color(5, MAGENTA);
                     ls_set_color(6, WHITE);
                     fc_effect.dream_scene.c_n = 7;
-                    fc_effect.dream_scene.change_type = MODE_AOWEISI_3;
+                    fc_effect.dream_scene.change_type = MODE_SPECIAL_3;
                     fc_effect.Now_state = IS_light_scene;
                     // ls_set_color(0, YELLOW);
                     // fc_effect.dream_scene.change_type = MODE_STROBE;

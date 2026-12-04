@@ -1,7 +1,7 @@
 /**
  * @file uart_a.c
  * @brief UART通信模块 - 实现串口协议解析、LED控制命令处理
- * @author 奥威斯项目组
+ * @author 项目组
  * @date 2025-10-29
  */
 
@@ -910,7 +910,7 @@ enum {
  * @param index 命令索引
  * @note 将应用层命令映射为标准UART协议命令
  */
-void aoweisi_app_remap_uart_cmd(u8 index)
+void uart_cmd_remap(u8 index)
 {
     USER_DEBUG_PRINTF("%s\n", __func__);
     
@@ -992,7 +992,7 @@ void aoweisi_app_remap_uart_cmd(u8 index)
     }
 }
 
-void aoweisi_app_cmd_event(u8 *buffer, int len)
+void uart_cmd_event(u8 *buffer, int len)
 {
     switch (buffer[0])
     {
@@ -1000,29 +1000,29 @@ void aoweisi_app_cmd_event(u8 *buffer, int len)
         if (buffer[1] == 0x01)
         {   // 幻彩开关
             if (buffer[2] == 0)
-                aoweisi_app_remap_uart_cmd(AWS_APP_CMD_WS2812_POWER_OFF);
+                uart_cmd_remap(AWS_APP_CMD_WS2812_POWER_OFF);
             else if (buffer[2] == 1)
-                aoweisi_app_remap_uart_cmd(AWS_APP_CMD_WS2812_POWER_ON);
+                uart_cmd_remap(AWS_APP_CMD_WS2812_POWER_ON);
             else if (buffer[2] == 2)
-                aoweisi_app_remap_uart_cmd(AWS_APP_CMD_WS2812_POWER_SW);
+                uart_cmd_remap(AWS_APP_CMD_WS2812_POWER_SW);
         }
         else if (buffer[1] == 0x02)
         {   // RGB开关
             if (buffer[2] == 0)
-                aoweisi_app_remap_uart_cmd(AWS_APP_CMD_RGB_POWER_OFF);
+                uart_cmd_remap(AWS_APP_CMD_RGB_POWER_OFF);
             else if (buffer[2] == 1)
-                aoweisi_app_remap_uart_cmd(AWS_APP_CMD_RGB_POWER_ON);
+                uart_cmd_remap(AWS_APP_CMD_RGB_POWER_ON);
             else if (buffer[2] == 2)
-                aoweisi_app_remap_uart_cmd(AWS_APP_CMD_RGB_POWER_SW);
+                uart_cmd_remap(AWS_APP_CMD_RGB_POWER_SW);
         }
         else if (buffer[1] == 0x03)
         {   // 总开关
             if (buffer[2] == 0)
-                aoweisi_app_remap_uart_cmd(AWS_APP_CMD_POWER_OFF);
+                uart_cmd_remap(AWS_APP_CMD_POWER_OFF);
             else if (buffer[2] == 1)
-                aoweisi_app_remap_uart_cmd(AWS_APP_CMD_POWER_ON);
+                uart_cmd_remap(AWS_APP_CMD_POWER_ON);
             else if (buffer[2] == 3)
-                aoweisi_app_remap_uart_cmd(AWS_APP_CMD_RESUME_STYLE);  // 灯光恢复默认样式
+                uart_cmd_remap(AWS_APP_CMD_RESUME_STYLE);  // 灯光恢复默认样式
         }
         break;
 
@@ -1031,26 +1031,26 @@ void aoweisi_app_cmd_event(u8 *buffer, int len)
         {   // 样式切换
             if (buffer[2] == 0x01)
             {   // 动态样式
-                aoweisi_app_remap_uart_cmd(AWS_APP_CMD_WS2812_STYLE_NEXT);
+                uart_cmd_remap(AWS_APP_CMD_WS2812_STYLE_NEXT);
             }
             else if (buffer[2] == 0x03)
             {   // 静态样式
-                aoweisi_app_remap_uart_cmd(AWS_APP_CMD_WS2812_STATIC_NEXT);
+                uart_cmd_remap(AWS_APP_CMD_WS2812_STATIC_NEXT);
             }
         }
         else if (buffer[1] == 0x02)
         {   // 速度
             if (buffer[2] == 0x01)
-                aoweisi_app_remap_uart_cmd(AWS_APP_CMD_WS2812_SPEED_FASTER);
+                uart_cmd_remap(AWS_APP_CMD_WS2812_SPEED_FASTER);
             else if (buffer[2] == 0x02)
-                aoweisi_app_remap_uart_cmd(AWS_APP_CMD_WS2812_SPEED_SLOWER);
+                uart_cmd_remap(AWS_APP_CMD_WS2812_SPEED_SLOWER);
         }
         else if (buffer[1] == 0x03)
         {   // 静态亮度
             if (buffer[2] == 0x01)
-                aoweisi_app_remap_uart_cmd(AWS_APP_CMD_WS2812_BRIGHTNESS_UP);
+                uart_cmd_remap(AWS_APP_CMD_WS2812_BRIGHTNESS_UP);
             else if (buffer[2] == 0x02)
-                aoweisi_app_remap_uart_cmd(AWS_APP_CMD_WS2812_BRIGHTNESS_DOWN);
+                uart_cmd_remap(AWS_APP_CMD_WS2812_BRIGHTNESS_DOWN);
         }
         break;
 
@@ -1058,14 +1058,14 @@ void aoweisi_app_cmd_event(u8 *buffer, int len)
         if (buffer[1] == 0x01)
         {   // 样式切换
             if (buffer[2] == 0x01)
-                aoweisi_app_remap_uart_cmd(AWS_APP_CMD_RGB_STYLE_NEXT);
+                uart_cmd_remap(AWS_APP_CMD_RGB_STYLE_NEXT);
         }
         else if (buffer[1] == 0x03)
         {   // 静态亮度
             if (buffer[2] == 0x01)
-                aoweisi_app_remap_uart_cmd(AWS_APP_CMD_RGB_BRIGHTNESS_UP);
+                uart_cmd_remap(AWS_APP_CMD_RGB_BRIGHTNESS_UP);
             else if (buffer[2] == 0x02)
-                aoweisi_app_remap_uart_cmd(AWS_APP_CMD_RGB_BRIGHTNESS_DOWN);
+                uart_cmd_remap(AWS_APP_CMD_RGB_BRIGHTNESS_DOWN);
         }
         break;
 
@@ -1074,7 +1074,7 @@ void aoweisi_app_cmd_event(u8 *buffer, int len)
         {
             if (buffer[2] == 0x01)
             {   // 进入RF433配对状态
-                aoweisi_app_remap_uart_cmd(AWS_APP_CMD_RF433_ENTER_PAIR);
+                uart_cmd_remap(AWS_APP_CMD_RF433_ENTER_PAIR);
             }
         }
         break;

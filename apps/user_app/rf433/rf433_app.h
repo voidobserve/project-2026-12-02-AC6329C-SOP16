@@ -63,7 +63,7 @@
 
 
 
-//奥威斯遥控
+//遥控
 #define RFKEY_ON_OFF     0x80  //开关
 #define RFKEY_MUSIC      0x90  //声控
 #define RFKEY_RESET      0x30 //默认灯状态

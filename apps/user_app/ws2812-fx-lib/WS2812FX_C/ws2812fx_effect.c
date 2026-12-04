@@ -619,9 +619,9 @@ uint16_t WS2812FX_mutil_c_jump(void)
 extern void aws_pixels_dynamic_mode_change(u8 dir);
 uint8_t poweron_anim_finished = 0;
 
-uint16_t aoweisi_kaiji_c_jump(void)
+uint16_t led_poweron_jump(void)
 {
-//   printf("aoweisi_kaiji_c_jump step = %d, %08X",_seg_rt->counter_mode_step, _seg->colors[_seg_rt->counter_mode_step]);
+//   printf("led_poweron_jump step = %d, %08X",_seg_rt->counter_mode_step, _seg->colors[_seg_rt->counter_mode_step]);
 
   if(_seg_rt->counter_mode_step >= 3)
   {
@@ -637,9 +637,9 @@ uint16_t aoweisi_kaiji_c_jump(void)
   return 300;
 }
 
-uint16_t aoweisi_kaiji_c_jump2(void)
+uint16_t led_poweron_jump2(void)
 {
-//   printf("aoweisi_kaiji_c_jump2 step = %d, %08X",_seg_rt->counter_mode_step, _seg->colors[_seg_rt->counter_mode_step]);
+//   printf("led_poweron_jump2 step = %d, %08X",_seg_rt->counter_mode_step, _seg->colors[_seg_rt->counter_mode_step]);
 
   if(_seg_rt->counter_mode_step >= 3)
   {
@@ -659,7 +659,7 @@ uint16_t aoweisi_kaiji_c_jump2(void)
 }
 
 
-uint16_t aoweisi_mutil_c_jump(void)
+uint16_t led_scene_multi_color_jump(void)
 {
 
   Adafruit_NeoPixel_fill(_seg->colors[_seg_rt->counter_mode_step], _seg->start, _seg_len);
@@ -951,8 +951,8 @@ music_fs_t m_fs2=
 // p:百分比
 void set_music_oc_trg(u8 p)   //修改灯带上升的长度
 {
-    // m_oc.trg = p + 1;    //奥威斯 16个灯 9时就爆灯
-    // m_oc2.trg = p * 4;   //奥威斯 16个灯 9时就爆灯
+    // m_oc.trg = p + 1;    //16个灯 9时就爆灯
+    // m_oc2.trg = p * 4;   //16个灯 9时就爆灯
     m_oc.trg = p * USER_WS2812_SEGMENT_1_LEN / 19 + 1;
     m_oc2.trg = p * 4 * USER_WS2812_SEGMENT_2_LEN / 60;
 }
@@ -2026,7 +2026,7 @@ uint16_t close_effect(void)
 
 
 /* [已屏蔽-死代码] multi_dot_running() 无任何调用点，且内部 counter_mode_step %= 5
-   存在与 aoweisi_dot_running1/2 相同的赋值钳位缺陷(段长%5==4时冻结)。
+   存在与 led_scene_dot_running1/2 相同的赋值钳位缺陷(段长%5==4时冻结)。
    现用 #if 0 屏蔽，保留源码以便将来需要时查阅；若要启用请先修复该缺陷。 */
 #if 0
 /* 多个点跑马 ，点和点直接固定间隔5，支持每个点不同颜色，支持设置背景色*/
@@ -2088,7 +2088,7 @@ uint16_t multi_dot_running(void)
    与各自段长无关，保证中间与两边同步换色。 */
 #define DOT_RUNNING_COLOR_HOLD_FRAMES   15
 
-uint16_t aoweisi_dot_running1(void)
+uint16_t led_scene_dot_running1(void)
 {
     uint32_t color;
 
@@ -2138,7 +2138,7 @@ uint16_t aoweisi_dot_running1(void)
 
 
 extern const u8 huancai2_num;
-uint16_t aoweisi_dot_running2(void)
+uint16_t led_scene_dot_running2(void)
 {
     uint32_t color;
     uint16_t i;
@@ -2183,7 +2183,7 @@ uint16_t aoweisi_dot_running2(void)
 
 
 //奥维斯的三个客制效果 10个灯，3个灯跑动
-uint16_t aoweisi_dot_running(void)
+uint16_t led_scene_dot_running(void)
 {
 
 // printf("_seg_rt->counter_mode_step = %d",_seg_rt->counter_mode_step);
@@ -3207,8 +3207,8 @@ uint16_t WS2812FX_mode_running_lights(void) {
   return (_seg->speed );
 }
 
-//奥威斯客制效果
-uint16_t aoweisi_mode_running_lights(void) {
+//客制效果
+uint16_t led_scene_running_lights(void) {
   uint8_t size = 1 << SIZE_OPTION;
   uint8_t param;
   static u8 j = 0;
@@ -4105,7 +4105,7 @@ uint16_t f_longmeteor_signle_blink(void)
  * MT2110（2110 产品线专用）：中间段（段1，30 颗）频谱，5 款可切
  *
  * 与 2100 的区别：2100 的"音乐模式"把段1、段2 一起挂频谱；2110 把中间段独立出来，
- * 段1 固定跑这里，段2 仍然跑情景的 14 档。因此必须是**段1 专用状态** m_mid，
+ * 段1 固定跑这里，段2 仍然跑情景的 14 档。因此必须是**段1 专用状态** mid_anim，
  * 不能复用本文件里的 m_fs / m_fs2（那两份是段2 音乐模式在用的）。
  *
  * 款式（mid_spectrum_i，上电默认 0，串口 0x05 0x09 切换）：
@@ -4135,6 +4135,8 @@ uint16_t mid_dbg_adc = 0;            /* 最近一帧原始能量值，仅调试�
 static uint16_t mid_spec_rotate_ms   = 0;  /* 自动轮播计时，10ms 递增 */
 static uint8_t  mid_spec_rotate_pend = 0;  /* 已到切换点，但频谱段还亮着，等全黑再换 */
 
+uint16_t mid_peak_adc = 0;           /* 自适应满格基准：最近几秒的能量峰值（MID_GAIN_ADAPTIVE 用） */
+
 static struct
 {
     u8  c_pos;      /* 当前柱高（颗） */
@@ -4142,7 +4144,7 @@ static struct
     u8  fall_sp;    /* 回落分频计数 */
     u16 peak_sp;    /* 峰值下移分频计数 */
     u16 step;       /* 彩虹颜色滚动相位 */
-} m_mid;
+} mid_anim;
 
 void mid_music_feed(u8 level)
 {
@@ -4153,6 +4155,12 @@ void mid_music_feed(u8 level)
 void mid_music_tick(void)
 {
     if (mid_music_idle_ms < 60000) mid_music_idle_ms += 10;
+
+#if MID_GAIN_ADAPTIVE
+    /* 自适应基准：每 10ms 衰减一点，约 3.5s 半衰；帧率变了也不影响手感 */
+    if (mid_peak_adc > MID_ADC_FLOOR)
+        mid_peak_adc -= mid_peak_adc / MID_PEAK_DECAY;
+#endif
 
     /* 整机关灯时不计时：重新开灯从 0 开始，避免一开机就赶上切换点 */
     if (fc_effect.led_on_off_flag == DEVICE_OFF
@@ -4190,11 +4198,11 @@ void mid_spectrum_style_next(void)
     mid_spectrum_i++;
     if (mid_spectrum_i >= MID_SPEC_STYLE_NUM) mid_spectrum_i = 0;
 
-    m_mid.c_pos    = 0;
-    m_mid.top_pos  = 0;
-    m_mid.fall_sp  = 0;
-    m_mid.peak_sp  = 0;
-    m_mid.step     = 0;
+    mid_anim.c_pos    = 0;
+    mid_anim.top_pos  = 0;
+    mid_anim.fall_sp  = 0;
+    mid_anim.peak_sp  = 0;
+    mid_anim.step     = 0;
 
     /* 手动换款后重新计时，避免刚选完就被自动轮播覆盖 */
     mid_spec_rotate_ms   = 0;
@@ -4205,66 +4213,81 @@ void mid_spectrum_style_next(void)
 #endif
 }
 
+/* 显示长度：物理颗数不确定时，段长按最大值配（保证每颗都被写），
+   柱子高度按已知的最小值映射（MID_SPEC_BAR_LEN），多出来的坑位只是黑着，不影响观感 */
+static uint16_t mid_bar_len(void)
+{
+    return (_seg_len < MID_SPEC_BAR_LEN) ? _seg_len : MID_SPEC_BAR_LEN;
+}
+
 /* 能量档(0~20) → 目标柱高（颗），沿用 2100 的 19 分档基准 */
 static u8 mid_spec_target(void)
 {
     u16 h;
+    uint16_t bar = mid_bar_len();
 
-    h = (u16)mid_music_level * _seg_len / 19;
-    if (h > _seg_len) h = _seg_len;
+    h = (u16)mid_music_level * bar / MID_SPEC_FULL_LEVEL;
+    if (h > bar) h = bar;
     return (u8)h;
 }
 
 /* 柱高跟随：涨立刻跟，落每 2 帧退一格，避免抖动 */
 static void mid_spec_track(u8 target)
 {
-    if (target >= m_mid.c_pos)
+    if (target >= mid_anim.c_pos)
     {
-        m_mid.c_pos = target;
-        m_mid.fall_sp = 0;
+        mid_anim.c_pos = target;
+        mid_anim.fall_sp = 0;
         return;
     }
-    if (++m_mid.fall_sp >= 2)
+    if (++mid_anim.fall_sp >= 2)
     {
-        m_mid.fall_sp = 0;
-        if (m_mid.c_pos) m_mid.c_pos--;
+        mid_anim.fall_sp = 0;
+        if (mid_anim.c_pos) mid_anim.c_pos--;
     }
 }
 
-/* 峰值光点：只跟随最高点，按帧慢慢下移（不靠帧缓冲残留，避免悬空光点） */
+/* 峰值光点：只跟随最高点，按帧慢慢下移（不靠帧缓冲残留，避免悬空光点）
+   柱子归零时连峰值一起归零，否则会留一颗白点浮在半空 */
 static void mid_spec_peak(void)
 {
-    if (m_mid.c_pos > m_mid.top_pos) m_mid.top_pos = m_mid.c_pos;
+    if (mid_anim.c_pos == 0) { mid_anim.top_pos = 0; mid_anim.peak_sp = 0; return; }
 
-    if (m_mid.top_pos > m_mid.c_pos)
+    if (mid_anim.c_pos > mid_anim.top_pos) mid_anim.top_pos = mid_anim.c_pos;
+
+    if (mid_anim.top_pos > mid_anim.c_pos)
     {
-        if (m_mid.peak_sp >= 8)
+        if (mid_anim.peak_sp >= 8)
         {
-            m_mid.peak_sp = 0;
-            m_mid.top_pos--;
+            mid_anim.peak_sp = 0;
+            mid_anim.top_pos--;
         }
-        m_mid.peak_sp++;
+        mid_anim.peak_sp++;
     }
 }
 
-/* 方案一 / 方案二：彩虹柱，bg 决定底色（黑底 / 深灰底） */
+/* 方案一 / 方案二：彩虹柱，bg 决定底色（黑底 / 深灰底）
+   注意：灰底只在"有柱子"时才铺。没有柱子还铺灰底，整段 30 颗会全亮，
+   看起来像"音乐停了灯全亮"，而且播放时的柱高也看不出来。 */
 static void mid_spec_rainbow(u32 bg)
 {
     u16 i;
 
-    Adafruit_NeoPixel_fill(bg, _seg->start, _seg_len);
+    Adafruit_NeoPixel_fill(mid_anim.c_pos ? bg : BLACK, _seg->start, _seg_len);
 
-    for (i = 0; i < m_mid.c_pos; i++)
+    for (i = 0; i < mid_anim.c_pos; i++)
     {
-        seg_set_pixel(i, WS2812FX_color_wheel((i * 256 / _seg_len + m_mid.step) & 0xFF));
+        seg_set_pixel(i, WS2812FX_color_wheel((i * 256 / mid_bar_len() + mid_anim.step) & 0xFF));
     }
 
-    if (bg == BLACK && m_mid.top_pos >= m_mid.c_pos && m_mid.top_pos < _seg_len)
+    /* 柱子太矮时不画白点：低能量时一颗白点浮在顶上，整段看着发白 */
+    if (bg == BLACK && mid_anim.c_pos >= MID_SPEC_PEAK_MIN_H
+        && mid_anim.top_pos >= mid_anim.c_pos && mid_anim.top_pos < mid_bar_len())
     {
-        seg_set_pixel(m_mid.top_pos, WHITE);
+        seg_set_pixel(mid_anim.top_pos, WHITE);
     }
 
-    m_mid.step = (m_mid.step + 1) & 0xFF;
+    mid_anim.step = (mid_anim.step + 1) & 0xFF;
 }
 
 /* 方案三 / 方案四的配色：按相对位置分蓝 → 绿 → 红三段 */
@@ -4285,21 +4308,21 @@ static void mid_spec_three_color(u8 symmetric)
 
     if (!symmetric)
     {
-        for (i = 0; i < m_mid.c_pos; i++)
+        for (i = 0; i < mid_anim.c_pos; i++)
         {
-            seg_set_pixel(i, mid_spec_zone_color(i, _seg_len));
+            seg_set_pixel(i, mid_spec_zone_color(i, mid_bar_len()));
         }
         return;
     }
 
-    half = _seg_len / 2;
-    for (i = 0; i < m_mid.c_pos / 2; i++)
+    half = mid_bar_len() / 2;
+    for (i = 0; i < mid_anim.c_pos / 2; i++)
     {
-        seg_set_pixel(half - 1 - i, mid_spec_zone_color(i * 2, _seg_len));
+        seg_set_pixel(half - 1 - i, mid_spec_zone_color(i * 2, mid_bar_len()));
     }
-    for (i = 0; i < (m_mid.c_pos - m_mid.c_pos / 2); i++)
+    for (i = 0; i < (mid_anim.c_pos - mid_anim.c_pos / 2); i++)
     {
-        seg_set_pixel(half + i, mid_spec_zone_color(i * 2, _seg_len));
+        seg_set_pixel(half + i, mid_spec_zone_color(i * 2, mid_bar_len()));
     }
 }
 
@@ -4307,29 +4330,32 @@ static void mid_spec_three_color(u8 symmetric)
 static void mid_spec_multi_band(void)
 {
     static const u8 band_w[MID_SPEC_BAND_NUM] = { 35, 55, 75, 100, 80, 50 };
-    u16 band_len;
-    u16 b, i, h, base;
+    u16 full, rem, pos, b, i, h, blen, base;
 
     Adafruit_NeoPixel_fill(BLACK, _seg->start, _seg_len);
 
-    band_len = _seg_len / MID_SPEC_BAND_NUM;
-    if (band_len == 0) return;
+    full = mid_bar_len() / MID_SPEC_BAND_NUM;
+    rem  = mid_bar_len() % MID_SPEC_BAND_NUM;
+    if (full == 0) return;          /* 段比 6 颗还短，画不了多段 */
 
-    /* 先把总能量换成"整体能到多高"，再按各段权重缩放。
-       直接 (level*w*band_len)/(19*100) 会因量化把低档全部抹成 0。 */
-    base = (u16)mid_music_level * band_len / 19;
-
+    /* 段宽按比例分：前 rem 段各多 1 颗，长度改成 28/31 也不会在末尾留黑 */
+    pos = 0;
     for (b = 0; b < MID_SPEC_BAND_NUM; b++)
     {
+        blen = full + ((b < rem) ? 1 : 0);
+
+        /* 先把总能量换成"这一段能到多高"，再按权重缩放。
+           直接 (level*w*blen)/(19*100) 会因量化把低档全部抹成 0。 */
+        base = (u16)mid_music_level * blen / MID_SPEC_FULL_LEVEL;
         h = base * band_w[b] / 100;
-        if (h > band_len) h = band_len;
+        if (h > blen) h = blen;
         if (h == 0 && mid_music_level > 0) h = 1;   /* 有声音就至少亮一颗 */
 
         for (i = 0; i < h; i++)
         {
-            seg_set_pixel(b * band_len + i,
-                          (b < 2) ? BLUE : ((b < 4) ? GREEN : RED));
+            seg_set_pixel(pos + i, (b < 2) ? BLUE : ((b < 4) ? GREEN : RED));
         }
+        pos += blen;
     }
 }
 
@@ -4346,15 +4372,63 @@ static void mid_spec_multi_band(void)
 static void mid_dbg_dump(uint8_t target)
 {
     static uint16_t ms = 0;
+    uint8_t  *px;
+    uint16_t  i, n = 0, hi = 0;
 
     ms += 10;
     if (ms < MID_DBG_PERIOD_MS) return;
     ms = 0;
 
-    USER_DEBUG_PRINTF("MID adc=%u lvl=%u st=%u tgt=%u pos=%u top=%u stp=%u idle=%u rot=%u\n",
+    /* 顺带体检整条缓冲：n = 非黑像素数，hi = 最靠后的非黑像素。
+       hi<=30 -> 残留还在中间段（清了没送出去）；hi>=31 -> 残留其实在两侧 */
+    px = Adafruit_NeoPixel_getPixels();
+    for (i = 0; i < fc_effect.led_num; i++)
+    {
+        if (px[i * 3] | px[i * 3 + 1] | px[i * 3 + 2])
+        {
+            n++;
+            hi = i;
+        }
+    }
+
+    USER_DEBUG_PRINTF("MID adc=%u lvl=%u st=%u tgt=%u pos=%u top=%u stp=%u idle=%u rot=%u n=%u hi=%u run=%u\n",
                       mid_dbg_adc, mid_music_level, mid_spectrum_i, target,
-                      m_mid.c_pos, m_mid.top_pos, m_mid.step,
-                      mid_music_idle_ms, mid_spec_rotate_ms / 1000);
+                      mid_anim.c_pos, mid_anim.top_pos, mid_anim.step,
+                      mid_music_idle_ms, mid_spec_rotate_ms / 1000, n, hi,
+                      WS2812FX_isRunning());
+}
+#endif
+
+#if LED_COUNT_TEST_ENABLE
+/* 配置范围自检：把 0 ~ led_num-1（中间段 + 两侧）全部刷红。
+ *
+ * 怎么判：只要有一颗灯**不是红的**，它就超出了配置范围——那正是"停歌后零星残留"的来源。
+ * 全红 = 每一颗都在缓冲里，残留就不是"写少了"造成的，要往输出/硬件查。
+ * 用完把 user_config.h 的 LED_COUNT_TEST_ENABLE 改回 0。
+ */
+static void mid_count_test(void)
+{
+    static uint16_t ms = 0;
+
+    /* 自检期间强制"幻彩常开"：输出层在 led_on_off_flag==OFF 时会把缓冲清零，
+       上电后主控还没发开机命令，不加这句就永远看不到红色 */
+    fc_effect.on_off_flag      = DEVICE_ON;
+    fc_effect.led_on_off_flag  = DEVICE_ON;
+    fc_effect.led1_on_off_flag = DEVICE_ON;
+    fc_effect.rgbw_on_off_flag = DEVICE_OFF;   /* 独立 RGB 灯灭掉，免得干扰 */
+
+    /* 只把"频谱段"刷红、其余全黑：用来确认到底是哪一路物理灯带接在 PA7(LEDC0) 上。
+       短的那一路变红 -> 接线和配置一致；长的那一路变红 -> 两路接反了。 */
+    Adafruit_NeoPixel_fill(BLACK, 0, fc_effect.led_num);
+    Adafruit_NeoPixel_fill(RED, _seg->start, _seg_len);
+
+    ms += 100;                                 /* 本效果 100ms 一帧 */
+    if (ms >= 1000)
+    {
+        ms = 0;
+        USER_DEBUG_PRINTF("COUNT seg1-red seg1=%u..%u len=%u total=%u\n",
+                          _seg->start, _seg->stop, _seg_len, fc_effect.led_num);
+    }
 }
 #endif
 
@@ -4363,20 +4437,32 @@ u16 mid_spectrum_effect(void)
 {
     u8 target;
 
-    if (mid_music_idle_ms >= MID_MUSIC_TIMEOUT_MS || mid_music_level == 0)
+#if LED_COUNT_TEST_ENABLE
+    mid_count_test();
+    return 100;
+#endif
+
+    /* 能量帧真的停了：整段清黑 + 状态复位 */
+    if (mid_music_idle_ms >= MID_MUSIC_TIMEOUT_MS)
     {
         Adafruit_NeoPixel_fill(BLACK, _seg->start, _seg_len);
-        m_mid.c_pos   = 0;
-        m_mid.top_pos = 0;
-        m_mid.fall_sp = 0;
-        m_mid.peak_sp = 0;
+        mid_anim.c_pos   = 0;
+        mid_anim.top_pos = 0;
+        mid_anim.fall_sp = 0;
+        mid_anim.peak_sp = 0;
 #if USER_DEBUG_LOG_ENABLE
         mid_dbg_dump(0);
 #endif
+        WS2812FX_trigger();     /* 保证这一帧立刻送出去，避免"清了没发" */
         return 10;
     }
 
-    target = mid_spec_target();
+    /* 有帧但能量为 0、或者刚停发：不清零，按回落慢慢落，避免瞬间全黑/定格 */
+    if (mid_music_level == 0 || mid_music_idle_ms >= MID_HOLD_MS)
+        target = 0;
+    else
+        target = mid_spec_target();
+
     mid_spec_track(target);
 
     switch (mid_spectrum_i)

@@ -30,7 +30,7 @@ static volatile uint32_t rf_decode_addr = 0xFFFFFFFF;
 static volatile uint8_t  rf_decode_key  = 0xFF;
 
 /*
-奥威斯遥控采集信号(低电平)：
+遥控采集信号(低电平)：
 头: 236x50us = 11800us = 236
 长:  23x50us =  1150us =  23
 短:   8x50us =   400us =   8
@@ -84,7 +84,7 @@ static void timer50us_hook(void)
                 // printf("rf433 addr=%04X, key=%02X\n", rf_decode_addr, rf_decode_key);
                 decode_timeout_count = RF_TIMEOUT_COUNT;  // 重置超时计数
 
-                // 奥威斯原接口
+                // 原接口
                 if (enable_pair && rf_decode_key == pair_code)
                 {
                     if (sys_cb.RFAddrCode1 == rf_decode_addr)
@@ -133,7 +133,7 @@ static void timer50us_hook(void)
         rf_decode_addr = 0xFFFFFFFF;
         rf_decode_key  = 0xFF;
         
-        // 奥威斯原接口
+        // 原接口
         // sys_cb.RFAddrCode1 = 0xFFFFFFFF;
         rf_key_val = NO_KEY;
     }

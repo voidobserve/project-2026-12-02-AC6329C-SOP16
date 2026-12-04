@@ -1,7 +1,7 @@
 /**
  * @file audio_reactive_lib.h
  * @brief 单值音频能量reactive算法库 - 专为每几十毫秒获取一次音频能量值设计
- * @author 奥威斯项目组
+ * @author 项目组
  * @date 2025-10-30
  * @version 1.0
  * 

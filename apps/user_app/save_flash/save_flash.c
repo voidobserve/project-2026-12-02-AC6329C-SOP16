@@ -12,6 +12,8 @@ extern u32 RF433_CODE2;
 
 u8 ble_state = 1; // 默认开启BLE模块
 
+static void user_cfg_migrate(void);   /* 升级后的默认值迁移，见文件后半段 */
+
 /*******************************************************************************************************
 **函数名：上电读取FLASH里保存的指令数据
 **输  出：
@@ -61,9 +63,63 @@ void read_flash_device_status_init(void)
 #endif
 #endif
 
+    /* 升级会保留 VM，这里按版本号把"新固件的默认值"补上（配对码不动） */
+    user_cfg_migrate();
+
     /* 升级会保留VM区，恢复出来的灯点数是旧固件写的（例如短边28颗时存的是113），
        这里按当前固件的物理灯数重新固定，否则WS2812FX的numLEDs会比实际灯数小、末尾灯珠不亮 */
     fc_led_num_fix();
+}
+
+/* ============================================================================
+ * 升级后的默认值迁移
+ *
+ * 为什么需要：无线升级会保留 VM（support_vm_data_keep = 1），新固件读到的还是
+ * 上一版存的情景/亮度/开关记忆。想"升级后换一套默认值"，只能靠自己迁移。
+ *
+ * 三条约束：
+ *   1) 版本号单独一个 key，不动 HEADER_VALUE（那个是结构门闩，一动配对码全丢）；
+ *   2) 先写内容、最后写版本号：中间断电只会重跑一遍，不会"以为迁移过了"；
+ *   3) 不碰 rf433_code / rf433_code2 / ble_state，客户最烦重新配对。
+ * ============================================================================ */
+static void user_cfg_migrate(void)
+{
+    uint16_t cur = USER_CFG_VER;
+    uint16_t ver = 0;
+
+    if (syscfg_read(CFG_USER_CFG_VER, (uint8_t *)&ver, sizeof(ver)) < 0)
+    {
+        ver = 0;                    /* 读不到 = 全新设备 / VM 被清过 */
+    }
+
+    if (ver == USER_CFG_VER)
+    {
+        return;                     /* 常态：一次比较就返回 */
+    }
+
+    if (ver < 0x0200)               /* 2100 及更早 -> 2110 */
+    {
+        /* 只改"内容"默认值；开/关标志是主控下发的运行态，不在这里动 */
+        fc_effect.color_i                = 12;      /* 出厂情景：音乐快捷入口 */
+        fc_effect.b                      = USER_BRIGHTNESS_MAX;
+        fc_effect.static_mode_brightness = 8;
+        fc_effect.dream_scene.speed      = 100;
+        fc_effect.music.m                = 8;
+        fc_effect.music.s                = 100;
+
+        /* 开关"记忆"（主控开机时会按它恢复），不是当前开关 */
+        fc_effect.last_rgbw_on_off_flag = DEVICE_ON;
+        fc_effect.last_led_on_off_flag  = DEVICE_ON;
+        fc_effect.last_led1_on_off_flag = DEVICE_ON;
+
+        mid_spectrum_i = 0;         /* 频谱款每次上电从 0 开始 */
+
+        /* 蓝牙名：写进 VM，下次上电由 cfg_file_parse() 读走（本次仍是旧名） */
+        syscfg_write(CFG_BT_NAME, (uint8_t *)USER_CFG_BT_NAME, sizeof(USER_CFG_BT_NAME) - 1);
+    }
+
+    save_user_data_area3();         /* 先落内容（300ms 后写） */
+    syscfg_write(CFG_USER_CFG_VER, (uint8_t *)&cur, sizeof(cur));   /* 最后写版本 */
 }
 
 // 把用户数据写到区域3
