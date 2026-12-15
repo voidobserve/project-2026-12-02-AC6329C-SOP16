@@ -2,8 +2,6 @@
 #include "WS2812FX.H"
 #include "Adafruit_NeoPixel.H"
 
-
-
 #define MAX_EFFECT 8
 // 0:涂鸦效果，收到涂鸦指令才切换
 // 1：内置效果，按键，IR等操作切换
@@ -18,20 +16,20 @@ extern void switch_effect(uint8_t effect);
 
 void effect_speed_plus(void)
 {
-  my_speed -= 100;
-  if((my_speed < 10)||(my_speed > 800))
-    my_speed =10;
+    my_speed -= 100;
+    if ((my_speed < 10) || (my_speed > 800))
+        my_speed = 10;
 
-  switch_effect(get_effect_index());
+    switch_effect(get_effect_index());
 }
 
 void effect_speed_sub(void)
 {
-  my_speed += 100;
-  if(my_speed > 800)
-    my_speed = 800;
+    my_speed += 100;
+    if (my_speed > 800)
+        my_speed = 800;
 
-  switch_effect(get_effect_index());
+    switch_effect(get_effect_index());
 }
 
 void effect_plus(void)
@@ -42,13 +40,12 @@ void effect_plus(void)
 
 void effect_sub(void)
 {
-    if(mode_index > 0)
+    if (mode_index > 0)
         mode_index--;
-    else{
+    else {
         mode_index = MAX_EFFECT - 1;
     }
 }
-
 
 uint8_t get_effect_index(void)
 {
@@ -59,7 +56,6 @@ void set_effect_index(uint8_t m)
 {
     mode_index = m;
     mode_index %= MAX_EFFECT;
-
 }
 
 // 设置效果用涂鸦的

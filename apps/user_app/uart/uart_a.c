@@ -32,24 +32,26 @@
 /* ============================================================================
  * 宏定义
  * ============================================================================ */
-#define UART_DEV_USAGE_TEST_SEL         2       //uart_dev.c api接口使用方法选择
+#define UART_DEV_USAGE_TEST_SEL 2 //uart_dev.c api接口使用方法选择
 //  选择1  串口中断回调函数推送事件，由事件响应函数接收串口数据
 //  选择2  由task接收串口数据
 
-#define UART_DEV_TEST_MULTI_BYTE        1       //uart_dev.c 读写多个字节api / 读写1个字节api 选择
-#define UART_DEV_FLOW_CTRL				0
+#define UART_DEV_TEST_MULTI_BYTE                                               \
+    1 //uart_dev.c 读写多个字节api / 读写1个字节api 选择
+#define UART_DEV_FLOW_CTRL 0
 
-#define UART_CBUF_SIZE          0x100   // UART缓冲区大小
-#define UART_FRAM_SIZE          0x100   // 单次数据包最大值(每次cbuf缓存达到fram或串口收到一次数据, 就会起一次中断)
-#define UART_PACKET_MAX_SIZE    32      // 单帧解包缓冲上限（当前最长帧 6 字节，留余量）
+#define UART_CBUF_SIZE 0x100 // UART缓冲区大小
+#define UART_FRAM_SIZE                                                         \
+    0x100 // 单次数据包最大值(每次cbuf缓存达到fram或串口收到一次数据, 就会起一次中断)
+#define UART_PACKET_MAX_SIZE 32 // 单帧解包缓冲上限（当前最长帧 6 字节，留余量）
 
 /* ============================================================================
  * 外部变量声明
  * ============================================================================ */
-extern fc_effect_t fc_effect;           // 幻彩灯串效果数据
-extern volatile u8 pair_index;          // 配对索引
-extern u16 dingshi_cnt;                 // 定时计数器
-extern volatile u8 enable_pair;         // 配对使能标志
+extern fc_effect_t fc_effect;   // 幻彩灯串效果数据
+extern volatile u8 pair_index;  // 配对索引
+extern u16 dingshi_cnt;         // 定时计数器
+extern volatile u8 enable_pair; // 配对使能标志
 
 /* ============================================================================
  * 外部函数声明 - 系统函数
@@ -97,87 +99,90 @@ extern void rf433_pair_reset(void);
 /* ============================================================================
  * 静态变量定义
  * ============================================================================ */
-static u8 devBuffer_static[UART_CBUF_SIZE] __attribute__((aligned(4)));  // DMA内存缓冲区
+static u8 devBuffer_static[UART_CBUF_SIZE]
+    __attribute__((aligned(4))); // DMA内存缓冲区
 static u8 uart_print_buffer[256] __attribute__((aligned(4)));
 
-struct _cmd_string_item_t {
+struct _cmd_string_item_t
+{
     uint32_t index;
     const char *string;
 };
 static const struct _cmd_string_item_t rx_cmd_string_table[] = {
-    { 0x011D, "指示灯:待机状态(黄)" },
-    { 0x011E, "指示灯:蓝牙状态(蓝闪)" },
-    { 0x011F, "指示灯:蓝牙主机(蓝紫跳)" },
-    { 0x0120, "指示灯:蓝牙从机(蓝青跳)" },
-    { 0x0121, "指示灯: U盘状态(红)" },
-    { 0x0122, "指示灯: U盘主机(红闪)" },
-    { 0x0123, "指示灯: U盘从机(红青跳)" },
-    { 0x0124, "指示灯: AUX状态(绿)" },
-    { 0x0125, "指示灯:蓝牙连接(蓝)" },
+    {0x011D, "指示灯:待机状态(黄)"},
+    {0x011E, "指示灯:蓝牙状态(蓝闪)"},
+    {0x011F, "指示灯:蓝牙主机(蓝紫跳)"},
+    {0x0120, "指示灯:蓝牙从机(蓝青跳)"},
+    {0x0121, "指示灯: U盘状态(红)"},
+    {0x0122, "指示灯: U盘主机(红闪)"},
+    {0x0123, "指示灯: U盘从机(红青跳)"},
+    {0x0124, "指示灯: AUX状态(绿)"},
+    {0x0125, "指示灯:蓝牙连接(蓝)"},
 
-    { 0x0400, "音乐能量" },
-    { 0x04FF, "音乐能量" },
+    {0x0400, "音乐能量"},
+    {0x04FF, "音乐能量"},
 
-    { 0x0500, "默认灯光" },
-    { 0x0501, "强制开幻彩" },
-    { 0x0502, "强制关幻彩" },
-    { 0x0503, "开/关幻彩" },
-    { 0x0504, "开七彩" },
-    { 0x0505, "关七彩" },
-    { 0x0506, "开/关七彩" },
-    { 0x0507, "幻彩效果切换" },
-    { 0x0508, "幻彩速度切换" },
-    { 0x0509, "中间段频谱切换(2110)" },
-    { 0x050A, "七彩亮度切换" },
-    { 0x050B, "关机(全局)" },
-    { 0x050C, "开机(全局)" },
-    { 0x050D, "选择七彩(预留)" },
-    { 0x050E, "选择幻彩(预留)" },
-    { 0x050F, "切换效果" },
-    { 0x0510, "幻彩静态色切换" },
-    { 0x0511, "配对(全局)" },
-    { 0x0514, "打开白光灯模式" },
-    { 0x0515, "关闭白光灯模式" },
-    { 0x0516, "开关切换白光灯模式" },
-    { 0x0540, "开/关前幻彩" },
-    { 0x0541, "开/关后幻彩" },
-    { 0x0542, "七彩模式向上切换" },
-    { 0x0543, "七彩模式向下切换" },
-    { 0x0544, "幻彩模式向上切换" },
-    { 0x0545, "幻彩模式向下切换" },
-    { 0x0546, "七彩亮度加" },
-    { 0x0547, "七彩亮度减" },
-    { 0x0548, "幻彩速度加" },
-    { 0x0549, "幻彩速度减" },
+    {0x0500, "默认灯光"},
+    {0x0501, "强制开幻彩"},
+    {0x0502, "强制关幻彩"},
+    {0x0503, "开/关幻彩"},
+    {0x0504, "开七彩"},
+    {0x0505, "关七彩"},
+    {0x0506, "开/关七彩"},
+    {0x0507, "幻彩效果切换"},
+    {0x0508, "幻彩速度切换"},
+    {0x0509, "中间段频谱切换(2110)"},
+    {0x050A, "七彩亮度切换"},
+    {0x050B, "关机(全局)"},
+    {0x050C, "开机(全局)"},
+    {0x050D, "选择七彩(预留)"},
+    {0x050E, "选择幻彩(预留)"},
+    {0x050F, "切换效果"},
+    {0x0510, "幻彩静态色切换"},
+    {0x0511, "配对(全局)"},
+    {0x0514, "打开白光灯模式"},
+    {0x0515, "关闭白光灯模式"},
+    {0x0516, "开关切换白光灯模式"},
+    {0x0540, "开/关前幻彩"},
+    {0x0541, "开/关后幻彩"},
+    {0x0542, "七彩模式向上切换"},
+    {0x0543, "七彩模式向下切换"},
+    {0x0544, "幻彩模式向上切换"},
+    {0x0545, "幻彩模式向下切换"},
+    {0x0546, "七彩亮度加"},
+    {0x0547, "七彩亮度减"},
+    {0x0548, "幻彩速度加"},
+    {0x0549, "幻彩速度减"},
 };
 static const struct _cmd_string_item_t tx_cmd_string_table[] = {
-    { 0x0300, "RF433按键" },
+    {0x0300, "RF433按键"},
     ///TODO:补全按键值
-    { 0x03FF, "RF433按键" },
+    {0x03FF, "RF433按键"},
 
-    { 0x0512, "配对成功" },
+    {0x0512, "配对成功"},
 
-    { 0x0600, "关闭音乐能量传输" },
-    { 0x0601, "开启音乐能量传输" },
+    {0x0600, "关闭音乐能量传输"},
+    {0x0601, "开启音乐能量传输"},
 };
 
 /* ============================================================================
  * 全局变量定义
  * ============================================================================ */
-const uart_bus_t *uart_bus_a = NULL;    // UART总线句柄
-u8 uart_rx_flag = 1;                    // UART接收标志
-u8 _rx_buf[300];                        // UART接收缓冲区
-u8 _rx_len = 0;                         // UART接收数据长度
-u16 music_adc = 0;                      // 音乐ADC值
-u8 rgbw_ctrl_f = 0;                     // RGBW控制标志
-u8 color_ctrl_f = 0;                    // 颜色控制标志
-u8 rgbw_anxia_f = 0;                    // RGBW按下标志
+const uart_bus_t *uart_bus_a = NULL; // UART总线句柄
+u8 uart_rx_flag = 1;                 // UART接收标志
+u8 _rx_buf[300];                     // UART接收缓冲区
+u8 _rx_len = 0;                      // UART接收数据长度
+u16 music_adc = 0;                   // 音乐ADC值
+u8 rgbw_ctrl_f = 0;                  // RGBW控制标志
+u8 color_ctrl_f = 0;                 // 颜色控制标志
+u8 rgbw_anxia_f = 0;                 // RGBW按下标志
 
 /* ============================================================================
  * 函数声明
  * ============================================================================ */
 u16 uart_a_send_api(uint8_t *data, u16 len);
-uint32_t uart_decode_packet(uint8_t *buffer, uint32_t len, uint8_t *out_packet, uint32_t *out_len);
+uint32_t uart_decode_packet(uint8_t *buffer, uint32_t len, uint8_t *out_packet,
+                            uint32_t *out_len);
 void uart_key_handle(uint8_t *buffer, uint32_t len);
 
 /* ============================================================================
@@ -196,8 +201,7 @@ u8 creat_crc(u8 *cmd, u16 len)
         return 0xFF;
 
     u32 sum = 0;
-    for (u8 i = 0; i < len - 1; i++)
-    {
+    for (u8 i = 0; i < len - 1; i++) {
         sum += cmd[i];
     }
     // 校验码取低8位
@@ -225,14 +229,12 @@ void uart_rx_handler_a(void)
 #if (UART_DEV_USAGE_TEST_SEL == 1)
     u8 len;
 
-    if (uart_bus_a)
-    {
-        len = uart_bus_a->read(_rx_buf, UART_FRAM_SIZE, 0);  //全部收齐
+    if (uart_bus_a) {
+        len = uart_bus_a->read(_rx_buf, UART_FRAM_SIZE, 0); //全部收齐
         _rx_len = len;
         USER_DEBUG_PRINTF("[UART_APP]uart_rx:");
         put_buf(_rx_buf, _rx_len);
-        if (len > UART_FRAM_SIZE)
-        {
+        if (len > UART_FRAM_SIZE) {
             len = 0;
             USER_DEBUG_PRINTF("uart overflow\n");
         }
@@ -252,8 +254,7 @@ static void user_uart_isr_cb(void *ut_bus, u32 status)
 {
     struct sys_event e;
 
-    if (status == UT_RX || status == UT_RX_OT)
-    {
+    if (status == UT_RX || status == UT_RX_OT) {
 #if FLOW_CONTROL
         uart1_flow_ctl_rts_suspend();
 #endif
@@ -266,44 +267,43 @@ static void user_uart_isr_cb(void *ut_bus, u32 status)
 }
 #elif (UART_DEV_USAGE_TEST_SEL == 2)
 #if USER_DEBUG_LOG_ENABLE
-static void uart_buffer_print(uint8_t *tag, uint8_t *buffer, u32 size, u32 flags)
+static void uart_buffer_print(uint8_t *tag, uint8_t *buffer, u32 size,
+                              u32 flags)
 {
     u32 offset = 0;
     u32 temp_len = sizeof(uart_print_buffer);
 
     memset(uart_print_buffer, 0, temp_len);
-    snprintf(uart_print_buffer, temp_len, "[\e[32m\e[1m%s\e[0m] Buffer[\e[32m\e[1m%d\e[0m]: ", tag, size);
+    snprintf(uart_print_buffer, temp_len,
+             "[\e[32m\e[1m%s\e[0m] Buffer[\e[32m\e[1m%d\e[0m]: ", tag, size);
     offset = strlen(uart_print_buffer);
-    for (uint32_t i = 0; i < size; i++)
-    {
+    for (uint32_t i = 0; i < size; i++) {
         if (temp_len - offset <= 3)
             break;
-        snprintf(uart_print_buffer + offset, temp_len - offset, "%02x ", buffer[i]);
+        snprintf(uart_print_buffer + offset, temp_len - offset, "%02x ",
+                 buffer[i]);
         offset += 3;
     }
 
-    if (flags & 0x80000000)
-    {
+    if (flags & 0x80000000) {
         // 处理特殊标志
         uint16_t cmd_index = (flags & 0xFFFF);
-        for (uint32_t i = 0; i < ARRAY_SIZE(rx_cmd_string_table); i++)
-        {
-            if (rx_cmd_string_table[i].index == cmd_index)
-            {
-                USER_DEBUG_PRINTF("%s <<< \e[31m\e[1m%s\e[0m\n", uart_print_buffer, rx_cmd_string_table[i].string);
+        for (uint32_t i = 0; i < ARRAY_SIZE(rx_cmd_string_table); i++) {
+            if (rx_cmd_string_table[i].index == cmd_index) {
+                USER_DEBUG_PRINTF("%s <<< \e[31m\e[1m%s\e[0m\n",
+                                  uart_print_buffer,
+                                  rx_cmd_string_table[i].string);
                 goto __finished;
             }
         }
-    }
-    else if (flags & 0x40000000)
-    {
+    } else if (flags & 0x40000000) {
         // 处理特殊标志
         uint16_t cmd_index = (flags & 0xFFFF);
-        for (uint32_t i = 0; i < ARRAY_SIZE(tx_cmd_string_table); i++)
-        {
-            if (tx_cmd_string_table[i].index == cmd_index)
-            {
-                USER_DEBUG_PRINTF("%s >>> \e[33m\e[1m%s\e[0m\n", uart_print_buffer, tx_cmd_string_table[i].string);
+        for (uint32_t i = 0; i < ARRAY_SIZE(tx_cmd_string_table); i++) {
+            if (tx_cmd_string_table[i].index == cmd_index) {
+                USER_DEBUG_PRINTF("%s >>> \e[33m\e[1m%s\e[0m\n",
+                                  uart_print_buffer,
+                                  tx_cmd_string_table[i].string);
                 goto __finished;
             }
         }
@@ -329,13 +329,11 @@ static void uart_u_task(void *arg)
     uint32_t packet_len = 0;
 
     USER_DEBUG_PRINTF("uart_u_task start\n");
-    while (1)
-    {
+    while (1) {
 #if !UART_DEV_TEST_MULTI_BYTE
         //uart_bus->getbyte()在尚未收到串口数据时会pend信号量，挂起task，直到UART_RX_PND或UART_RX_OT_PND中断发生，post信号量，唤醒task
         ret = uart_bus->getbyte(&uart_rxbuf[0], 0);
-        if (ret)
-        {
+        if (ret) {
             uart_rxcnt = 1;
             USER_DEBUG_PRINTF("get_byte: %02x\n", uart_rxbuf[0]);
             uart_bus->putbyte(uart_rxbuf[0]);
@@ -343,17 +341,16 @@ static void uart_u_task(void *arg)
 #else
         //uart_bus->read()在尚未收到串口数据时会pend信号量，挂起task，直到UART_RX_PND或UART_RX_OT_PND中断发生，post信号量，唤醒task
         uart_rxcnt = uart_bus->read(_rx_buf, UART_CBUF_SIZE, 0);
-        if (uart_rxcnt)
-        {
+        if (uart_rxcnt) {
 #if USER_DEBUG_LOG_ENABLE
             // uart_buffer_print("UART_RX", _rx_buf, uart_rxcnt, 0);
 #endif
 
             uint8_t *rx_ptr = _rx_buf;
             uint32_t less_len = 0;
-            while (uart_rxcnt > 0)
-            {
-                less_len = uart_decode_packet(rx_ptr, uart_rxcnt, packet, &packet_len);
+            while (uart_rxcnt > 0) {
+                less_len =
+                    uart_decode_packet(rx_ptr, uart_rxcnt, packet, &packet_len);
                 if (less_len == (uint32_t)-1)
                     break;
                 rx_ptr += (uart_rxcnt - less_len);
@@ -367,7 +364,7 @@ static void uart_u_task(void *arg)
         }
     }
 #endif
-}
+    }
 #endif
 
 /**
@@ -377,7 +374,7 @@ static void uart_u_task(void *arg)
  */
 int ct_uart_init_a(u32 baud)
 {
-    struct uart_platform_data_t u_arg = { 0 };
+    struct uart_platform_data_t u_arg = {0};
     //  u_arg.tx_pin = IO_PORT_DP;
     //  u_arg.rx_pin = IO_PORT_DM;
     u_arg.tx_pin = IO_PORTB_06;
@@ -385,22 +382,22 @@ int ct_uart_init_a(u32 baud)
     u_arg.rx_cbuf = devBuffer_static;
     u_arg.rx_cbuf_size = UART_CBUF_SIZE;
     u_arg.frame_length = 0xFFFFFFFF;
-    u_arg.rx_timeout = 5;  //ms
+    u_arg.rx_timeout = 5; //ms
 #if (UART_DEV_USAGE_TEST_SEL == 2)
-    u_arg.isr_cbfun = NULL;  // 方式2采用线程查询方式，不需要中断回调推送消息
+    u_arg.isr_cbfun = NULL; // 方式2采用线程查询方式，不需要中断回调推送消息
 #else
-    u_arg.isr_cbfun = user_uart_isr_cb;
+        u_arg.isr_cbfun = user_uart_isr_cb;
 #endif
     u_arg.baud = baud;
     u_arg.is_9bit = 0;
 
     uart_bus_a = uart_dev_open(&u_arg);
 
-    if (uart_bus_a != NULL)
-    {
+    if (uart_bus_a != NULL) {
         USER_DEBUG_PRINTF("uart_dev_open() success\n");
 #if (UART_DEV_USAGE_TEST_SEL == 2)
-        os_task_create(uart_u_task, (void *)uart_bus_a, 31, 512, 0, "uart_u_task");
+        os_task_create(uart_u_task, (void *)uart_bus_a, 31, 512, 0,
+                       "uart_u_task");
 #endif
         return 1;
     }
@@ -415,10 +412,11 @@ int ct_uart_init_a(u32 baud)
  */
 u16 uart_a_send_api(uint8_t *data, u16 len)
 {
-    if (uart_bus_a)
-    {
+    if (uart_bus_a) {
 #if USER_DEBUG_LOG_ENABLE
-        uart_buffer_print("UART_TX_PACKET", data, len, 0x40000000 | ((data[2] << 8) & 0xFF00) | ((data[3]) & 0xFF));
+        uart_buffer_print("UART_TX_PACKET", data, len,
+                          0x40000000 | ((data[2] << 8) & 0xFF00) |
+                              ((data[3]) & 0xFF));
 #endif
         uart_bus_a->write(data, len);
     }
@@ -444,32 +442,32 @@ u16 uart_a_send_api(uint8_t *data, u16 len)
 //  [0x0124]AUX;     绿色
 //  [0x0125]蓝牙已连接; 蓝色
 
-uint32_t uart_decode_packet(uint8_t *buffer, uint32_t len, uint8_t *out_packet, uint32_t *out_len)
+uint32_t uart_decode_packet(uint8_t *buffer, uint32_t len, uint8_t *out_packet,
+                            uint32_t *out_len)
 {
 __restart:
     if (len < 5)
-        return (uint32_t)-1;  // 无效数据包，完结
+        return (uint32_t)-1; // 无效数据包，完结
 
-    if (buffer[0] != 0xEA)
-    {
+    if (buffer[0] != 0xEA) {
         buffer++;
         len--;
         goto __restart;
     }
 
     uint32_t data_len = buffer[1];
-    if (data_len + 3 > UART_PACKET_MAX_SIZE)   // 超长帧直接丢弃并继续找下一个 0xEA
+    if (data_len + 3 >
+        UART_PACKET_MAX_SIZE) // 超长帧直接丢弃并继续找下一个 0xEA
     {
         buffer++;
         len--;
         goto __restart;
     }
     if (len < data_len + 3)
-        return (uint32_t)-1;  // 无效数据包，完结
+        return (uint32_t)-1; // 无效数据包，完结
 
     uint8_t crc = creat_crc(buffer, data_len + 3);
-    if (crc != buffer[data_len + 2])
-    {
+    if (crc != buffer[data_len + 2]) {
         buffer++;
         len--;
         goto __restart;
@@ -479,7 +477,7 @@ __restart:
     memcpy(out_packet, buffer, data_len + 3);
     *out_len = data_len + 3;
 
-    return len - (data_len + 3);  // 返回剩余长度
+    return len - (data_len + 3); // 返回剩余长度
 }
 
 /**
@@ -495,20 +493,19 @@ void uart_key_handle(uint8_t *buffer, uint32_t len)
         return;
 
     // 协议头和CRC校验
-    if (buffer[0] == 0xEA)
-    {
+    if (buffer[0] == 0xEA) {
 #if USER_DEBUG_LOG_ENABLE
-        if (buffer[2] != 0x04)  // 屏蔽能量数据
-            uart_buffer_print("UART_RX_PACKET", buffer, len, 0x80000000 | ((buffer[2] << 8) & 0xFF00) | ((buffer[3]) & 0xFF));
+        if (buffer[2] != 0x04) // 屏蔽能量数据
+            uart_buffer_print("UART_RX_PACKET", buffer, len,
+                              0x80000000 | ((buffer[2] << 8) & 0xFF00) |
+                                  ((buffer[3]) & 0xFF));
 #endif
 
-        if (buffer[2] == 0x05)   // 按键扩展命令
+        if (buffer[2] == 0x05) // 按键扩展命令
         {
             // 设备开启状态下的命令处理
-            if (fc_effect.on_off_flag == DEVICE_ON)
-            {
-                switch (buffer[3])
-                {
+            if (fc_effect.on_off_flag == DEVICE_ON) {
+                switch (buffer[3]) {
                 case 0x00: // 灯光默认
                     rf433_reset_mode();
                     break;
@@ -517,8 +514,7 @@ void uart_key_handle(uint8_t *buffer, uint32_t len)
                     fc_effect.led_on_off_flag = DEVICE_ON;
                     fc_effect.led1_on_off_flag = DEVICE_ON;
                     color_ctrl_f = 1;
-                    if (fc_effect.Now_state == IS_light_music)
-                    {
+                    if (fc_effect.Now_state == IS_light_music) {
                         fb_rf433_music_on_off(1);
                     }
                     break;
@@ -549,8 +545,7 @@ void uart_key_handle(uint8_t *buffer, uint32_t len)
                     break;
 
                 case 0x07: // 幻彩效果切换 (面板/遥控15键)
-                    if (fc_effect.on_off_flag == DEVICE_ON)
-                    {
+                    if (fc_effect.on_off_flag == DEVICE_ON) {
                         color_ctrl_f = 0;
                         aws_pixels_dynamic_mode_change(CHANGE_DIR_FORWARD);
                     }
@@ -563,7 +558,8 @@ void uart_key_handle(uint8_t *buffer, uint32_t len)
 
                 case 0x09: // 中间段频谱换款（2110）；原 2100 此处为预留
                     mid_spectrum_style_next();
-                    USER_DEBUG_PRINTF("mid spectrum style = %d\n", mid_spectrum_get_style());
+                    USER_DEBUG_PRINTF("mid spectrum style = %d\n",
+                                      mid_spectrum_get_style());
                     break;
 
                 case 0x0A: // 亮度调节
@@ -588,52 +584,69 @@ void uart_key_handle(uint8_t *buffer, uint32_t len)
 
                 case 0x14: // 打开白光灯模式
                     user_ex_white_light_set_power(1);
-                    uart_update_current_white_light_power(user_ex_white_light_get_power());
+                    uart_update_current_white_light_power(
+                        user_ex_white_light_get_power());
                     break;
 
                 case 0x15: // 关闭白光灯模式
                     user_ex_white_light_set_power(0);
-                    uart_update_current_white_light_power(user_ex_white_light_get_power());
+                    uart_update_current_white_light_power(
+                        user_ex_white_light_get_power());
                     break;
 
                 case 0x16: // 开关切换白光灯模式
                     user_ex_white_light_switch_power();
-                    uart_update_current_white_light_power(user_ex_white_light_get_power());
+                    uart_update_current_white_light_power(
+                        user_ex_white_light_get_power());
                     break;
 
                 case 0x17: // 白光灯模式设置级数
-                    if (len >= 6)
-                    {
+                    if (len >= 6) {
                         uint8_t level = buffer[4];
-                        if (level < 1) level = 1;
-                        if (level > WHITE_LIGHT_MAX_LEVEL) level = WHITE_LIGHT_MAX_LEVEL;
+                        if (level < 1)
+                            level = 1;
+                        if (level > WHITE_LIGHT_MAX_LEVEL)
+                            level = WHITE_LIGHT_MAX_LEVEL;
                         user_ex_white_light_set_level(level);
                     }
-                    uart_update_current_white_light_level(user_ex_white_light_get_level());
+                    uart_update_current_white_light_level(
+                        user_ex_white_light_get_level());
                     break;
 
                 case 0x18: // 白光灯模式降低级数
-                    user_ex_white_light_set_level(user_ex_white_light_get_level() > 1 ? user_ex_white_light_get_level() - 1 : 1);
-                    uart_update_current_white_light_level(user_ex_white_light_get_level());
+                    user_ex_white_light_set_level(
+                        user_ex_white_light_get_level() > 1
+                            ? user_ex_white_light_get_level() - 1
+                            : 1);
+                    uart_update_current_white_light_level(
+                        user_ex_white_light_get_level());
                     break;
 
                 case 0x19: // 白光灯模式提高级数
-                    user_ex_white_light_set_level(user_ex_white_light_get_level() < WHITE_LIGHT_MAX_LEVEL ? user_ex_white_light_get_level() + 1 : WHITE_LIGHT_MAX_LEVEL);
-                    uart_update_current_white_light_level(user_ex_white_light_get_level());
+                    user_ex_white_light_set_level(
+                        user_ex_white_light_get_level() < WHITE_LIGHT_MAX_LEVEL
+                            ? user_ex_white_light_get_level() + 1
+                            : WHITE_LIGHT_MAX_LEVEL);
+                    uart_update_current_white_light_level(
+                        user_ex_white_light_get_level());
                     break;
 
                 case 0x40: // 前面幻彩灯开关
-                    fc_effect.led_on_off_flag = (fc_effect.led_on_off_flag == DEVICE_ON) ? DEVICE_OFF : DEVICE_ON;
-                    if (fc_effect.led_on_off_flag == DEVICE_ON && fc_effect.Now_state == IS_light_music)
-                    {
+                    fc_effect.led_on_off_flag =
+                        (fc_effect.led_on_off_flag == DEVICE_ON) ? DEVICE_OFF
+                                                                 : DEVICE_ON;
+                    if (fc_effect.led_on_off_flag == DEVICE_ON &&
+                        fc_effect.Now_state == IS_light_music) {
                         fb_rf433_music_on_off(1);
                     }
                     break;
 
                 case 0x41: // 后面幻彩灯开关 (靠近USB)
-                    fc_effect.led1_on_off_flag = (fc_effect.led1_on_off_flag == DEVICE_ON) ? DEVICE_OFF : DEVICE_ON;
-                    if (fc_effect.led1_on_off_flag == DEVICE_ON && fc_effect.Now_state == IS_light_music)
-                    {
+                    fc_effect.led1_on_off_flag =
+                        (fc_effect.led1_on_off_flag == DEVICE_ON) ? DEVICE_OFF
+                                                                  : DEVICE_ON;
+                    if (fc_effect.led1_on_off_flag == DEVICE_ON &&
+                        fc_effect.Now_state == IS_light_music) {
                         fb_rf433_music_on_off(1);
                     }
                     break;
@@ -679,8 +692,7 @@ void uart_key_handle(uint8_t *buffer, uint32_t len)
             }
 
             // 全局命令处理 (不受设备开关状态限制)
-            switch (buffer[3])
-            {
+            switch (buffer[3]) {
             case 0x0B: // 关机
                 soft_turn_off_lights();
                 ble_module_enable(0);
@@ -696,25 +708,25 @@ void uart_key_handle(uint8_t *buffer, uint32_t len)
                 enable_pair = 1;
                 extern u16 pair_cnt;
                 pair_cnt = 0;
-                rf433_pair_reset();    // 每次 0x11 都从第 1 帧重新计数
-                if (pair_index == 0)   // 初值 0 按第 1 槽处理；成功后由 rf433_key_event_deal() 轮换到 2
+                rf433_pair_reset(); // 每次 0x11 都从第 1 帧重新计数
+                if (pair_index ==
+                    0) // 初值 0 按第 1 槽处理；成功后由 rf433_key_event_deal() 轮换到 2
                     pair_index = 1;
                 break;
             }
-        }
-        else if (buffer[2] == 0x04) // 音乐效果命令
+        } else if (buffer[2] == 0x04) // 音乐效果命令
         {
-            if (len < 6) return;   // 需要 2 字节能量数据（hi lo）
+            if (len < 6)
+                return; // 需要 2 字节能量数据（hi lo）
             music_adc = buffer[3] << 8 | buffer[4];
-            mid_music_update(music_adc);   /* 2110：只有真正的能量帧才刷新中间段频谱 */
-        }
-        else if (buffer[2] == 0x01) // 设备状态指示命令
+            mid_music_update(
+                music_adc); /* 2110：只有真正的能量帧才刷新中间段频谱 */
+        } else if (buffer[2] == 0x01) // 设备状态指示命令
         {
-            if (fc_effect.on_off_flag == DEVICE_ON)
-            {
-                fc_effect.rgbw_on_off_flag = DEVICE_ON;   // 状态灯要出光，先打开段0输出门控
-                switch (buffer[3])
-                {
+            if (fc_effect.on_off_flag == DEVICE_ON) {
+                fc_effect.rgbw_on_off_flag =
+                    DEVICE_ON; // 状态灯要出光，先打开段0输出门控
+                switch (buffer[3]) {
                 case 0x1D: // 待机状态 - 黄色
                     fc_effect.rgbw.r = 255;
                     fc_effect.rgbw.g = 255;
@@ -748,7 +760,7 @@ void uart_key_handle(uint8_t *buffer, uint32_t len)
                     fc_effect.rgbw.r = 255;
                     fc_effect.rgbw.g = 0;
                     fc_effect.rgbw.b = 0;
-                    fc_effect.custom_index = 10;  //静态
+                    fc_effect.custom_index = 10; //静态
                     break;
 
                 case 0x22: // U盘主机 - 红跳变
@@ -783,7 +795,7 @@ void uart_key_handle(uint8_t *buffer, uint32_t len)
                     goto __finished;
                     break;
                 }
-                
+
                 fc_effect.b = USER_BRIGHTNESS_MAX;
                 WS2812FX_setBrightness(fc_effect.b);
                 aws_rgb_mode_update(0);
@@ -806,12 +818,12 @@ __finished:
 void fb_pair_state(u8 key_vv)
 {
     u8 fb_433_buf[5];
-    fb_433_buf[0] = 0xEA;                       // 协议头
-    fb_433_buf[1] = 0x02;                       // 数据长度
-    fb_433_buf[2] = 0x05;                       // 配对命令
-    fb_433_buf[3] = key_vv;                     // 配对状态标识（当前调用传 0x12）
-    fb_433_buf[4] = creat_crc(fb_433_buf, 5);   // CRC校验
-    
+    fb_433_buf[0] = 0xEA;                     // 协议头
+    fb_433_buf[1] = 0x02;                     // 数据长度
+    fb_433_buf[2] = 0x05;                     // 配对命令
+    fb_433_buf[3] = key_vv;                   // 配对状态标识（当前调用传 0x12）
+    fb_433_buf[4] = creat_crc(fb_433_buf, 5); // CRC校验
+
     uart_a_send_api(fb_433_buf, 5); // 串口返回配对状态
 }
 
@@ -823,12 +835,12 @@ void fb_pair_state(u8 key_vv)
 void fb_rf433_key_value(u8 key_vv)
 {
     u8 fb_433_buf[5];
-    fb_433_buf[0] = 0xEA;                       // 协议头
-    fb_433_buf[1] = 0x02;                       // 数据长度
-    fb_433_buf[2] = 0x03;                       // RF433按键命令
-    fb_433_buf[3] = key_vv;                     // 按键值
-    fb_433_buf[4] = creat_crc(fb_433_buf, 5);   // CRC校验
-    
+    fb_433_buf[0] = 0xEA;                     // 协议头
+    fb_433_buf[1] = 0x02;                     // 数据长度
+    fb_433_buf[2] = 0x03;                     // RF433按键命令
+    fb_433_buf[3] = key_vv;                   // 按键值
+    fb_433_buf[4] = creat_crc(fb_433_buf, 5); // CRC校验
+
     uart_a_send_api(fb_433_buf, 5); // 串口返回遥控键值
 }
 
@@ -840,38 +852,38 @@ void fb_rf433_key_value(u8 key_vv)
 void fb_rf433_music_on_off(u8 on_off)
 {
     u8 fb_433_buf[5];
-    fb_433_buf[0] = 0xEA;                       // 协议头
-    fb_433_buf[1] = 0x02;                       // 数据长度
-    fb_433_buf[2] = 0x06;                       // 音乐模式命令
-    fb_433_buf[3] = on_off;                     // 开关状态
-    fb_433_buf[4] = creat_crc(fb_433_buf, 5);   // CRC校验
-    
+    fb_433_buf[0] = 0xEA;                     // 协议头
+    fb_433_buf[1] = 0x02;                     // 数据长度
+    fb_433_buf[2] = 0x06;                     // 音乐模式命令
+    fb_433_buf[3] = on_off;                   // 开关状态
+    fb_433_buf[4] = creat_crc(fb_433_buf, 5); // CRC校验
+
     uart_a_send_api(fb_433_buf, 5); // 串口返回音乐模式状态
 }
 
 void uart_update_current_white_light_level(u8 level)
 {
     u8 fb_433_buf[6];
-    fb_433_buf[0] = 0xEA;                       // 协议头
-    fb_433_buf[1] = 0x03;                       // 数据长度
-    fb_433_buf[2] = 0x05;                       // 音乐模式命令
-    fb_433_buf[3] = 0x17;                       // 白光灯模式设置级数
-    fb_433_buf[4] = level;                      // 白光灯模式设置级数
-    fb_433_buf[5] = creat_crc(fb_433_buf, 6);   // CRC校验
-    
+    fb_433_buf[0] = 0xEA;                     // 协议头
+    fb_433_buf[1] = 0x03;                     // 数据长度
+    fb_433_buf[2] = 0x05;                     // 音乐模式命令
+    fb_433_buf[3] = 0x17;                     // 白光灯模式设置级数
+    fb_433_buf[4] = level;                    // 白光灯模式设置级数
+    fb_433_buf[5] = creat_crc(fb_433_buf, 6); // CRC校验
+
     uart_a_send_api(fb_433_buf, 6); // 串口返回音乐模式状态
 }
 
 void uart_update_current_white_light_power(u8 power)
 {
     u8 fb_433_buf[6];
-    fb_433_buf[0] = 0xEA;                       // 协议头
-    fb_433_buf[1] = 0x03;                       // 数据长度
-    fb_433_buf[2] = 0x05;                       // 音乐模式命令
-    fb_433_buf[3] = 0x16;                       // 开关切换白光灯模式
-    fb_433_buf[4] = power;                      // 白光灯模式开关状态
-    fb_433_buf[5] = creat_crc(fb_433_buf, 6);   // CRC校验
-    
+    fb_433_buf[0] = 0xEA;                     // 协议头
+    fb_433_buf[1] = 0x03;                     // 数据长度
+    fb_433_buf[2] = 0x05;                     // 音乐模式命令
+    fb_433_buf[3] = 0x16;                     // 开关切换白光灯模式
+    fb_433_buf[4] = power;                    // 白光灯模式开关状态
+    fb_433_buf[5] = creat_crc(fb_433_buf, 6); // CRC校验
+
     uart_a_send_api(fb_433_buf, 6); // 串口返回音乐模式状态
 }
 
@@ -935,7 +947,7 @@ enum {
 void uart_cmd_remap(u8 index)
 {
     USER_DEBUG_PRINTF("%s\n", __func__);
-    
+
     switch (index)
     {
     case AWS_APP_CMD_RESUME_STYLE:

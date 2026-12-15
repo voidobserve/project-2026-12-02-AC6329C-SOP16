@@ -26,7 +26,8 @@ int ar_init(ar_mode_t mode, ar_output_type_t output_type)
     // 平滑参数
     ar_ctx.smooth.history_index = 0;
     ar_ctx.smooth.sum_history = 0;
-    for (int i = 0; i < AR_HISTORY_SIZE; i++) ar_ctx.smooth.history[i] = 0;
+    for (int i = 0; i < AR_HISTORY_SIZE; i++)
+        ar_ctx.smooth.history[i] = 0;
     ar_ctx.smooth.attack_rate = 6;
     ar_ctx.smooth.decay_rate = 3;
 
@@ -36,7 +37,8 @@ int ar_init(ar_mode_t mode, ar_output_type_t output_type)
     ar_ctx.peak.peak_decay_rate = 4;
 
     // 节拍检测
-    for (int i = 0; i < AR_BEAT_HISTORY; i++) ar_ctx.beat.history[i] = 0;
+    for (int i = 0; i < AR_BEAT_HISTORY; i++)
+        ar_ctx.beat.history[i] = 0;
     ar_ctx.beat.history_index = 0;
     ar_ctx.beat.threshold = 200; // 初始阈值（相对）
 
@@ -49,43 +51,55 @@ int ar_init(ar_mode_t mode, ar_output_type_t output_type)
 
 static u16 apply_agc(u16 in)
 {
-    if (!ar_ctx.agc.enabled) return in;
+    if (!ar_ctx.agc.enabled)
+        return in;
 
     // 更新观测最小/最大
-    if (in < ar_ctx.agc.min_value) ar_ctx.agc.min_value = in;
-    if (in > ar_ctx.agc.max_value) ar_ctx.agc.max_value = in;
+    if (in < ar_ctx.agc.min_value)
+        ar_ctx.agc.min_value = in;
+    if (in > ar_ctx.agc.max_value)
+        ar_ctx.agc.max_value = in;
 
     // 简单滑动样本缓存
     ar_ctx.agc.samples[ar_ctx.agc.sample_index++] = in;
-    if (ar_ctx.agc.sample_index >= AR_AGC_SAMPLES) ar_ctx.agc.sample_index = 0;
-    if (ar_ctx.agc.sample_count < AR_AGC_SAMPLES) ar_ctx.agc.sample_count++;
+    if (ar_ctx.agc.sample_index >= AR_AGC_SAMPLES)
+        ar_ctx.agc.sample_index = 0;
+    if (ar_ctx.agc.sample_count < AR_AGC_SAMPLES)
+        ar_ctx.agc.sample_count++;
 
     // 计算局部平均并更新增益
     u32 sum = 0;
-    for (int i = 0; i < ar_ctx.agc.sample_count; i++) sum += ar_ctx.agc.samples[i];
+    for (int i = 0; i < ar_ctx.agc.sample_count; i++)
+        sum += ar_ctx.agc.samples[i];
     u16 avg = (ar_ctx.agc.sample_count) ? (sum / ar_ctx.agc.sample_count) : in;
 
     // 目标 RMS 设为 0x2000 (~8192) 以便在常见输入范围内保持动态
     const u16 target = 0x2000;
-    if (avg == 0) avg = 1;
+    if (avg == 0)
+        avg = 1;
     // gain_factor 为 256 表示 1.0
     u32 gf = ((u32)target << 8) / avg;
-    if (gf < 64) gf = 64;   // 最小 0.25x
-    if (gf > 1024) gf = 1024; // 最大 4x
+    if (gf < 64)
+        gf = 64; // 最小 0.25x
+    if (gf > 1024)
+        gf = 1024; // 最大 4x
     ar_ctx.agc.gain_factor = (u16)gf;
 
     u32 out = ((u32)in * ar_ctx.agc.gain_factor) >> 8;
-    if (out > 0x7FFF) out = 0x7FFF;
+    if (out > 0x7FFF)
+        out = 0x7FFF;
     return (u16)out;
 }
 
 static u16 smooth_process(u16 in)
 {
     // 环形历史更新
-    ar_ctx.smooth.sum_history -= ar_ctx.smooth.history[ar_ctx.smooth.history_index];
+    ar_ctx.smooth.sum_history -=
+        ar_ctx.smooth.history[ar_ctx.smooth.history_index];
     ar_ctx.smooth.history[ar_ctx.smooth.history_index] = in;
     ar_ctx.smooth.sum_history += in;
-    ar_ctx.smooth.history_index = (ar_ctx.smooth.history_index + 1) % AR_HISTORY_SIZE;
+    ar_ctx.smooth.history_index =
+        (ar_ctx.smooth.history_index + 1) % AR_HISTORY_SIZE;
 
     u16 avg = ar_ctx.smooth.sum_history / AR_HISTORY_SIZE;
 
@@ -94,15 +108,19 @@ static u16 smooth_process(u16 in)
     if (in > cur) {
         // 上升更快 (attack_rate 值越大越快)
         int step = ((int)(in - cur) * ar_ctx.smooth.attack_rate) / 8;
-        if (step < 1) step = 1;
+        if (step < 1)
+            step = 1;
         cur += step;
-        if ((u32)cur > in) cur = in;
+        if ((u32)cur > in)
+            cur = in;
     } else if (in < cur) {
         // 下降更慢 (decay_rate 值越大下降越快)
         int step = ((int)(cur - in) * ar_ctx.smooth.decay_rate) / 16;
-        if (step < 1) step = 1;
+        if (step < 1)
+            step = 1;
         cur -= step;
-        if (cur < in) cur = in;
+        if (cur < in)
+            cur = in;
     }
 
     ar_ctx.smooth.filtered_value = cur;
@@ -128,10 +146,12 @@ static void beat_detect(u16 val)
 {
     // 记录历史并计算短期平均
     ar_ctx.beat.history[ar_ctx.beat.history_index] = val;
-    ar_ctx.beat.history_index = (ar_ctx.beat.history_index + 1) % AR_BEAT_HISTORY;
+    ar_ctx.beat.history_index =
+        (ar_ctx.beat.history_index + 1) % AR_BEAT_HISTORY;
 
     u32 s = 0;
-    for (int i = 0; i < AR_BEAT_HISTORY; i++) s += ar_ctx.beat.history[i];
+    for (int i = 0; i < AR_BEAT_HISTORY; i++)
+        s += ar_ctx.beat.history[i];
     u16 short_avg = s / AR_BEAT_HISTORY;
 
     // 节拍条件：当前值远高于短期平均，且短期平均高于噪声门限
@@ -165,15 +185,19 @@ static u8 map_to_level(u16 val)
     }
 
     // 扰动处理: 拉伸动态范围
-    if (val < minv) val = minv;
-    if (val > maxv) val = maxv;
+    if (val < minv)
+        val = minv;
+    if (val > maxv)
+        val = maxv;
 
     u32 span = (u32)maxv - (u32)minv;
-    if (span == 0) span = 1;
+    if (span == 0)
+        span = 1;
     u32 rel = (u32)(val - minv);
 
     u32 lvl = (rel * (AR_COLOR_LEVELS - 1)) / span;
-    if (lvl >= AR_COLOR_LEVELS) lvl = AR_COLOR_LEVELS - 1;
+    if (lvl >= AR_COLOR_LEVELS)
+        lvl = AR_COLOR_LEVELS - 1;
     return (u8)lvl;
 }
 
@@ -207,8 +231,10 @@ u8 ar_process(u16 input_value)
 
     // 节拍增强: 若检测到节拍，在等级上加一个临时提升
     if (ar_ctx.beat.detected) {
-        int boosted = level + (ar_ctx.sensitivity / 25); // sensitivity 越高，boost 越明显
-        if (boosted >= AR_COLOR_LEVELS) boosted = AR_COLOR_LEVELS - 1;
+        int boosted =
+            level + (ar_ctx.sensitivity / 25); // sensitivity 越高，boost 越明显
+        if (boosted >= AR_COLOR_LEVELS)
+            boosted = AR_COLOR_LEVELS - 1;
         level = (u8)boosted;
     }
 
@@ -216,9 +242,12 @@ u8 ar_process(u16 input_value)
     int last = ar_ctx.output_level;
     int diff = (int)level - last;
     int max_change = 4; // 默认每周期最大变化
-    if (ar_ctx.beat.detected) max_change = 8; // 节拍时允许较大变化
-    if (diff > max_change) level = last + max_change;
-    else if (diff < -max_change) level = last - max_change;
+    if (ar_ctx.beat.detected)
+        max_change = 8; // 节拍时允许较大变化
+    if (diff > max_change)
+        level = last + max_change;
+    else if (diff < -max_change)
+        level = last - max_change;
 
     ar_ctx.output_level = level;
     ar_ctx.color_index = level; // 简单映射
@@ -226,35 +255,83 @@ u8 ar_process(u16 input_value)
 
     // 根据输出类型返回不同值
     switch (ar_ctx.output_type) {
-        case AR_OUTPUT_LEVEL: return ar_ctx.output_level;
-        case AR_OUTPUT_COLOR: return ar_ctx.color_index;
-        case AR_OUTPUT_PERCENT: return (ar_ctx.output_level * 100) / (AR_COLOR_LEVELS - 1);
-        case AR_OUTPUT_RAW: return (u8)((ar_ctx.processed_value >> 8) & 0xFF);
-        default: return ar_ctx.output_level;
+    case AR_OUTPUT_LEVEL:
+        return ar_ctx.output_level;
+    case AR_OUTPUT_COLOR:
+        return ar_ctx.color_index;
+    case AR_OUTPUT_PERCENT:
+        return (ar_ctx.output_level * 100) / (AR_COLOR_LEVELS - 1);
+    case AR_OUTPUT_RAW:
+        return (u8)((ar_ctx.processed_value >> 8) & 0xFF);
+    default:
+        return ar_ctx.output_level;
     }
 }
 
-u8 ar_get_level(void) { return ar_ctx.output_level; }
-u8 ar_get_color_index(void) { return ar_ctx.color_index; }
-u8 ar_is_beat_detected(void) { return ar_ctx.beat.detected; }
-u8 ar_get_peak_level(void) { return map_to_level(ar_ctx.peak.peak_value); }
+u8 ar_get_level(void)
+{
+    return ar_ctx.output_level;
+}
+u8 ar_get_color_index(void)
+{
+    return ar_ctx.color_index;
+}
+u8 ar_is_beat_detected(void)
+{
+    return ar_ctx.beat.detected;
+}
+u8 ar_get_peak_level(void)
+{
+    return map_to_level(ar_ctx.peak.peak_value);
+}
 
-void ar_set_mode(ar_mode_t mode) { ar_ctx.mode = mode; }
-void ar_set_sensitivity(u8 sensitivity) { if (sensitivity < 1) sensitivity = 1; if (sensitivity > 100) sensitivity = 100; ar_ctx.sensitivity = sensitivity; }
-void ar_set_noise_gate(u8 threshold) { ar_ctx.noise_gate = threshold; }
-void ar_set_smooth_params(u8 attack_rate, u8 decay_rate) { if (attack_rate>=1 && attack_rate<=10) ar_ctx.smooth.attack_rate = attack_rate; if (decay_rate>=1 && decay_rate<=10) ar_ctx.smooth.decay_rate = decay_rate; }
-void ar_set_agc_enabled(u8 enabled) { ar_ctx.agc.enabled = enabled ? 1 : 0; }
-void ar_set_beat_threshold(u16 threshold) { ar_ctx.beat.threshold = threshold; }
+void ar_set_mode(ar_mode_t mode)
+{
+    ar_ctx.mode = mode;
+}
+void ar_set_sensitivity(u8 sensitivity)
+{
+    if (sensitivity < 1)
+        sensitivity = 1;
+    if (sensitivity > 100)
+        sensitivity = 100;
+    ar_ctx.sensitivity = sensitivity;
+}
+void ar_set_noise_gate(u8 threshold)
+{
+    ar_ctx.noise_gate = threshold;
+}
+void ar_set_smooth_params(u8 attack_rate, u8 decay_rate)
+{
+    if (attack_rate >= 1 && attack_rate <= 10)
+        ar_ctx.smooth.attack_rate = attack_rate;
+    if (decay_rate >= 1 && decay_rate <= 10)
+        ar_ctx.smooth.decay_rate = decay_rate;
+}
+void ar_set_agc_enabled(u8 enabled)
+{
+    ar_ctx.agc.enabled = enabled ? 1 : 0;
+}
+void ar_set_beat_threshold(u16 threshold)
+{
+    ar_ctx.beat.threshold = threshold;
+}
 
-void ar_set_debug(u8 enabled) { ar_ctx.debug_enabled = enabled ? 1 : 0; }
+void ar_set_debug(u8 enabled)
+{
+    ar_ctx.debug_enabled = enabled ? 1 : 0;
+}
 
 int ar_get_stats(char *stats, int buffer_size)
 {
-    if (!stats || buffer_size <= 0) return 0;
-    int n = snprintf(stats, buffer_size,
+    if (!stats || buffer_size <= 0)
+        return 0;
+    int n = snprintf(
+        stats, buffer_size,
         "proc:%u in:%u proc_val:%u lvl:%u peak:%u agc_gf:%u min:%u max:%u\n",
-        (unsigned)ar_ctx.process_count, (unsigned)ar_ctx.current_input, (unsigned)ar_ctx.processed_value,
-        (unsigned)ar_ctx.output_level, (unsigned)ar_ctx.peak.peak_value, (unsigned)ar_ctx.agc.gain_factor,
+        (unsigned)ar_ctx.process_count, (unsigned)ar_ctx.current_input,
+        (unsigned)ar_ctx.processed_value, (unsigned)ar_ctx.output_level,
+        (unsigned)ar_ctx.peak.peak_value, (unsigned)ar_ctx.agc.gain_factor,
         (unsigned)ar_ctx.agc.min_value, (unsigned)ar_ctx.agc.max_value);
     return (n > buffer_size) ? buffer_size : n;
 }
@@ -265,7 +342,10 @@ void ar_reset(void)
     ar_init(ar_ctx.mode, ar_ctx.output_type);
 }
 
-const char* ar_get_version(void) { return version_str; }
+const char *ar_get_version(void)
+{
+    return version_str;
+}
 
 void ar_auto_tune(u16 input_range_low, u16 input_range_high, u8 responsiveness)
 {
@@ -303,7 +383,8 @@ int ar_get_recommended_params(ar_mode_t mode, u8 environment)
 
 int ar_process_batch(u16 *input_buffer, u8 *output_buffer, int count)
 {
-    if (!input_buffer || !output_buffer || count <= 0) return 0;
+    if (!input_buffer || !output_buffer || count <= 0)
+        return 0;
     for (int i = 0; i < count; i++) {
         output_buffer[i] = ar_process(input_buffer[i]);
     }

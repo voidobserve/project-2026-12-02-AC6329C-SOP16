@@ -15,9 +15,9 @@
 #define USER_DEBUG_LOG_ENABLE 1
 
 #if USER_DEBUG_LOG_ENABLE
-#define USER_DEBUG_PRINTF(...)      printf(__VA_ARGS__)
+#define USER_DEBUG_PRINTF(...) printf(__VA_ARGS__)
 #else
-#define USER_DEBUG_PRINTF(...)      ((void)0)
+#define USER_DEBUG_PRINTF(...) ((void)0)
 #endif
 
 /* ============================================================
@@ -28,7 +28,7 @@
  *
  * 与 USER_DEBUG_LOG_ENABLE 分开：开调试打印不应把配对码清掉。
  * ============================================================ */
-#define USER_RF433_FORCE_REPAIR_ON_BOOT     0
+#define USER_RF433_FORCE_REPAIR_ON_BOOT 0
 
 /* ============================================================
  * 升级后的默认值迁移
@@ -39,10 +39,11 @@
  *
  * USER_CFG_VER：高字节=产品代次，低字节=同代修订
  * ============================================================ */
-#define USER_CFG_VER        0x0201
-#define CFG_USER_CFG_VER    48          /* 用户自定义区 1~49；注意 48 在 user_cfg_id.h 里已分配给
+#define USER_CFG_VER 0x0201
+#define CFG_USER_CFG_VER                                                       \
+    48 /* 用户自定义区 1~49；注意 48 在 user_cfg_id.h 里已分配给
                                            VM_VIR_ALM_TIME（虚拟 RTC，当前未启用）；启用虚拟 RTC 前需换号 */
-#define USER_CFG_BT_NAME    "MT2110"    /* 升级后写进 VM，下次上电生效 */
+#define USER_CFG_BT_NAME "MT2110" /* 升级后写进 VM，下次上电生效 */
 
 /* ============================================================
  * 灯珠计数自检
@@ -53,7 +54,7 @@
  * 判读：红色有几颗 = 配置里的 USER_WS2812_SEGMENT_1_LEN 写对没有；
  *       红色之外还有别的颜色 -> 物理颗数比配置多，那些灯永远不被写。
  * ============================================================ */
-#define LED_COUNT_TEST_ENABLE   1
-#define MID_COUNT_STEP_MS       300     /* 逐颗点灯自检：红点每颗停多久 */
+#define LED_COUNT_TEST_ENABLE 1
+#define MID_COUNT_STEP_MS     300 /* 逐颗点灯自检：红点每颗停多久 */
 
 #endif /* __USER_CONFIG_H__ */

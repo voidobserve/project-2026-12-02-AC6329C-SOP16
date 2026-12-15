@@ -18,7 +18,7 @@ u8 rf433_valid_t;
 
 void rf433_valid_cnt(void)
 {
-    if (rf433_valid_t < 80)//80ms
+    if (rf433_valid_t < 80) //80ms
     {
         rf433_valid_t += 10;
     }
@@ -92,7 +92,7 @@ void rf433_handle(struct sys_event *event)
         save_user_data_area3();
     }
     //长按
-    if (T1 > 30)  // 30*50ms = 1.5s   T150ms+1   250ms 
+    if (T1 > 30)  // 30*50ms = 1.5s   T150ms+1   250ms
     {
         key_value = rf_key_get();
 
@@ -124,54 +124,45 @@ void rf433_key_event_deal(struct sys_event *event)
     u8 key_value = event->u.key.value;
 
     if (event->u.key.type != KEY_DRIVER_TYPE_RF433)
-        return;  // 只处理 433 按键事件
+        return; // 只处理 433 按键事件
 
-    if (enable_pair)
-    {
-        if (key_value == RF_PAIR_KEY_VALUE)
-        {
-            if (pair_index == 1)
-            {
+    if (enable_pair) {
+        if (key_value == RF_PAIR_KEY_VALUE) {
+            if (pair_index == 1) {
                 fb_pair_state(0x12);
                 RF433_CODE = sys_cb.RFAddrCode1;
                 save_user_data_area3();
-            }
-            else if (pair_index == 2)
-            {
+            } else if (pair_index == 2) {
                 fb_pair_state(0x12);
                 RF433_CODE2 = sys_cb.RFAddrCode1;
                 save_user_data_area3();
-            }
-            else
-            {
+            } else {
                 return;
             }
-            enable_pair = 0;                              /* 一个窗口只配一个遥控 */
-            pair_index = (pair_index == 1) ? 2 : 1;       /* 下一次 0x11 写另一个槽 */
+            enable_pair = 0;                        /* 一个窗口只配一个遥控 */
+            pair_index = (pair_index == 1) ? 2 : 1; /* 下一次 0x11 写另一个槽 */
         }
-        return;  // 对码时不响应其他按键
+        return; // 对码时不响应其他按键
     }
 
     if (key_value == RF_PAIR_KEY_VALUE)
-        return;  // 内部配对事件值不当普通键上报
+        return; // 内部配对事件值不当普通键上报
 
-    if (key_event == KEY_EVENT_CLICK)
-    {   // 短按
-        if (sys_cb.RFAddrCode1 == RF433_CODE || sys_cb.RFAddrCode1 == RF433_CODE2)  // 判断客户码
+    if (key_event == KEY_EVENT_CLICK) { // 短按
+        if (sys_cb.RFAddrCode1 == RF433_CODE ||
+            sys_cb.RFAddrCode1 == RF433_CODE2) // 判断客户码
         {
             fb_rf433_key_value(key_value);
         }
-    }
-    else if (key_event == KEY_EVENT_LONG)
-    {   // 长按
-        if (sys_cb.RFAddrCode1 == RF433_CODE || sys_cb.RFAddrCode1 == RF433_CODE2)  // 判断客户码 原本遥控
+    } else if (key_event == KEY_EVENT_LONG) { // 长按
+        if (sys_cb.RFAddrCode1 == RF433_CODE ||
+            sys_cb.RFAddrCode1 == RF433_CODE2) // 判断客户码 原本遥控
         {
             fb_rf433_key_value(key_value | long_press);
         }
-    }
-    else if (key_event == KEY_EVENT_HOLD)
-    {   // 持续按
-        if (sys_cb.RFAddrCode1 == RF433_CODE || sys_cb.RFAddrCode1 == RF433_CODE2)  // 判断客户码 原本遥控
+    } else if (key_event == KEY_EVENT_HOLD) { // 持续按
+        if (sys_cb.RFAddrCode1 == RF433_CODE ||
+            sys_cb.RFAddrCode1 == RF433_CODE2) // 判断客户码 原本遥控
         {
             fb_rf433_key_value(key_value | hold_press);
         }

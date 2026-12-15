@@ -9,9 +9,6 @@ typedef enum
     TYPE_LOCAL, //本地效果
 };
 
-
-
-
 void effect_plus(void);
 void effect_sub(void);
 uint8_t get_effect_index(void);
@@ -30,4 +27,3 @@ uint8_t get_effect_type(void);
 void set_effect_type(uint8_t t);
 
 #endif
-

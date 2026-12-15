@@ -32,5 +32,3 @@ void ar_lib_set_debug(u8 enabled);
 #endif
 
 #endif
-
-

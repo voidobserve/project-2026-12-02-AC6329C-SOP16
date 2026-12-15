@@ -22,13 +22,12 @@
 
 #include "le_gatt_common.h"
 
-
 #if TCFG_KWS_VOICE_RECOGNITION_ENABLE
 #include "jl_kws/jl_kws_api.h"
 #endif /* #if TCFG_KWS_VOICE_RECOGNITION_ENABLE */
 
-#define LOG_TAG_CONST       APP
-#define LOG_TAG             "[APP]"
+#define LOG_TAG_CONST APP
+#define LOG_TAG       "[APP]"
 #define LOG_ERROR_ENABLE
 #define LOG_DEBUG_ENABLE
 #define LOG_INFO_ENABLE
@@ -39,43 +38,38 @@
 /*任务列表   */
 const struct task_info task_info_table[] = {
 #if CONFIG_APP_FINDMY
-    {"app_core",            1,     0,   640 * 2,   128  },
+    {"app_core", 1, 0, 640 * 2, 128},
 #else
-    {"app_core",            1,     0,   640,   128  },
+    {"app_core", 1, 0, 640, 128},
 #endif
 
-    {"sys_event",           7,     0,   256,   0    },
-    {"btctrler",            4,     0,   512,   256  },
-    {"btencry",             1,     0,   512,   128  },
-    {"btstack",             3,     0,   768,   256   },
-    {"systimer",		    7,	   0,   128,   0	},
-    {"update",				1,	   0,   512,   0    },
-    {"dw_update",		 	2,	   0,   256,   128  },
+    {"sys_event", 7, 0, 256, 0},      {"btctrler", 4, 0, 512, 256},
+    {"btencry", 1, 0, 512, 128},      {"btstack", 3, 0, 768, 256},
+    {"systimer", 7, 0, 128, 0},       {"update", 1, 0, 512, 0},
+    {"dw_update", 2, 0, 256, 128},
 #if (RCSP_BTMATE_EN)
-    {"rcsp_task",		    2,	   0,   640,	0},
+    {"rcsp_task", 2, 0, 640, 0},
 #endif
-#if(USER_UART_UPDATE_ENABLE)
-    {"uart_update",	        1,	   0,   256,   128	},
+#if (USER_UART_UPDATE_ENABLE)
+    {"uart_update", 1, 0, 256, 128},
 #endif
 #if (XM_MMA_EN)
-    {"xm_mma",   		    2,	   0,   640,   256	},
+    {"xm_mma", 2, 0, 640, 256},
 #endif
-    {"usb_msd",           	1,     0,   512,   128  },
+    {"usb_msd", 1, 0, 512, 128},
 #if TCFG_AUDIO_ENABLE
-    {"audio_dec",           3,     0,   768,   128  },
-    {"audio_enc",           4,     0,   512,   128  },
-#endif/*TCFG_AUDIO_ENABLE*/
+    {"audio_dec", 3, 0, 768, 128},    {"audio_enc", 4, 0, 512, 128},
+#endif /*TCFG_AUDIO_ENABLE*/
 #if TCFG_KWS_VOICE_RECOGNITION_ENABLE
-    {"kws",                 2,     0,   256,   64   },
+    {"kws", 2, 0, 256, 64},
 #endif /* #if TCFG_KWS_VOICE_RECOGNITION_ENABLE */
 #if (TUYA_DEMO_EN)
-    {"user_deal",           2,     0,   512,   512  },//定义线程 tuya任务调度
+    {"user_deal", 2, 0, 512, 512}, //定义线程 tuya任务调度
 #endif
 #if (CONFIG_APP_HILINK)
-    {"hilink_task",         2,     0,   1024,   0},//定义线程 hilink任务调度
+    {"hilink_task", 2, 0, 1024, 0}, //定义线程 hilink任务调度
 #endif
-    {"led_task",            2,      0,  512,    512},
-    {0, 0},
+    {"led_task", 2, 0, 512, 512},     {0, 0},
 };
 
 APP_VAR app_var;
@@ -84,13 +78,12 @@ void app_var_init(void)
 {
     app_var.play_poweron_tone = 1;
 
-    app_var.auto_off_time =  TCFG_AUTO_SHUT_DOWN_TIME;
+    app_var.auto_off_time = TCFG_AUTO_SHUT_DOWN_TIME;
     app_var.warning_tone_v = 340;
     app_var.poweroff_tone_v = 330;
 }
 
-__attribute__((weak))
-u8 get_charge_online_flag(void)
+__attribute__((weak)) u8 get_charge_online_flag(void)
 {
     return 0;
 }
@@ -124,7 +117,6 @@ void check_power_on_key(void)
 #endif
 }
 
-
 void app_main()
 {
     struct intent it;
@@ -138,7 +130,7 @@ void app_main()
     printf(">>> v220,2022-11-23 >>>\n");
 
     if (get_charge_online_flag()) {
-#if(TCFG_SYS_LVD_EN == 1)
+#if (TCFG_SYS_LVD_EN == 1)
         vbat_check_init();
 #endif
     } else {
@@ -154,7 +146,7 @@ void app_main()
     extern int audio_enc_init();
     audio_dec_init();
     audio_enc_init();
-#endif/*TCFG_AUDIO_ENABLE*/
+#endif /*TCFG_AUDIO_ENABLE*/
 
 #if TCFG_KWS_VOICE_RECOGNITION_ENABLE
     jl_kws_main_user_demo();
@@ -281,32 +273,28 @@ __attribute__((used)) int *__errno()
     return &err;
 }
 
-extern u8 rgbw_ctrl_f ;
+extern u8 rgbw_ctrl_f;
 extern u8 color_ctrl_f;
 extern volatile u8 enable_pair;
 
 u16 dingshi_cnt = 0;
-u16 pair_cnt =0 ;
+u16 pair_cnt = 0;
 
 void _5s_close(void)
 {
-    if ((rgbw_ctrl_f == 1) || (color_ctrl_f == 2))
-    {
+    if ((rgbw_ctrl_f == 1) || (color_ctrl_f == 2)) {
         dingshi_cnt += 10;
         // printf("dingshi_cnt == %d", dingshi_cnt);
-        if (dingshi_cnt >= 5000)
-        {
+        if (dingshi_cnt >= 5000) {
             dingshi_cnt = 0;
             rgbw_ctrl_f = 0;
             color_ctrl_f = 0;
         }
     }
 
-    if (enable_pair)
-    {
+    if (enable_pair) {
         pair_cnt += 10;
-        if (pair_cnt >= 5000)
-        {
+        if (pair_cnt >= 5000) {
             pair_cnt = 0;
             enable_pair = 0;
         }
@@ -316,9 +304,9 @@ void _5s_close(void)
 // 10ms调用一次
 void main_while(void *priv)
 {
-    meteor_period_sub();   //流星周期控制
+    meteor_period_sub(); //流星周期控制
     _5s_close();
-    mid_music_tick();      //2110：中间段频谱的能量空闲计时（500ms 无帧则全黑）
+    mid_music_tick(); //2110：中间段频谱的能量空闲计时（500ms 无帧则全黑）
 
 #if LED_COUNT_TEST_ENABLE
     /* 计数自检：上电后主控还没下发开机命令时，set_fc_effect() 不会动，段1 也就挂不上。
@@ -327,8 +315,7 @@ void main_while(void *priv)
         static uint16_t cnt_attach_ms = 0;
 
         cnt_attach_ms += 10;
-        if (cnt_attach_ms >= 1000)
-        {
+        if (cnt_attach_ms >= 1000) {
             cnt_attach_ms = 0;
             mid_spectrum_attach();
         }
@@ -343,11 +330,11 @@ void task_timer_10ms_isr(void *priv)
     extern void aws_pixels_static_mode_change(u8 dir);
     if (poweron_anim_finished) {
         poweron_anim_finished = 0;
-        
+
         aws_pixels_dynamic_mode_change(CHANGE_DIR_STAND);
         aws_pixels_static_mode_change(CHANGE_DIR_STAND);
     }
-    
+
     WS2812FX_service();
     save_user_data_area3_deal();
 }
@@ -357,19 +344,19 @@ void my_main(void)
     printf("\n my_main");
 
     clk_set("sys", BT_NORMAL_HZ);
-    
+
     extern void user_timer_init(void);
     extern int ct_uart_init_a(u32 baud);
     extern void read_flash_device_status_init(void);
 
     read_flash_device_status_init();
-    led_gpio_init();        //RGB控制脚初始化
-    led_pwm_init();         //PWM初始化
+    led_gpio_init(); //RGB控制脚初始化
+    led_pwm_init();  //PWM初始化
 #if TCFG_RF433_ENABLE
-    user_timer_init();      //定时器2设置（433 50µs 采样）
-    rf433_gpio_init();      //433接收IO初始化
+    user_timer_init(); //定时器2设置（433 50µs 采样）
+    rf433_gpio_init(); //433接收IO初始化
 #endif
-    led_state_init();       //幻彩 初始化LED接口
+    led_state_init(); //幻彩 初始化LED接口
 
     full_color_init();
     WS2812FX_service();

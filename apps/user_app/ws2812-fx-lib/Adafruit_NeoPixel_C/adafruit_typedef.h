@@ -1,7 +1,6 @@
 #ifndef adafruit_typedef_h
 #define adafruit_typedef_h
 
-
 #include <stdint.h>
 #include "cpu.h"
 #ifndef false
