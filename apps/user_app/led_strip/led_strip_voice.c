@@ -774,7 +774,11 @@ u8 sound_handle(void)
 #else
         /* ========== 原始算法 (保持原有逻辑) ========== */
         
-        if (adc < 20000) {
+        if (adc >= 20000) {
+            close_music = 0;
+            set_music_fs_trg(20);
+            set_music_oc_trg(11);
+        } else {
             if (adc <= 10) {
                 set_music_oc_trg(0);
                 set_music_fs_trg(0);
@@ -822,6 +826,10 @@ u8 sound_handle(void)
                         }
                         break;
                     }
+                }
+                if (i == 21) {          /* adc 超过阈值表顶端：按最高档，别卡在上一档 */
+                    set_music_fs_trg(20);
+                    set_music_oc_trg(11);
                 }
             }
         }
@@ -1002,4 +1010,3 @@ void ar_lib_set_debug(u8 enabled)
 - SPECTRUM_DECAY_RATE: 下降速度 (1-10, 值越大下降越快)
 - SPECTRUM_NOISE_GATE: 噪声门限 (建议30-100)
 */
-

@@ -10,7 +10,7 @@ typedef enum
     LED_LEDGTH_LS,      //灯带长度低8位
 }FLASH_BYTE_FLAG;
 
-#define HEADER_VALUE    (0xAA)  // 每次更新软件时应修改这个，让升级后第一次清空除遥控外的记忆
+#define HEADER_VALUE    (0xAA)  // 每次更新软件时应修改这个，让升级后第一次清空全部记忆（含两个 433 配对码）
 
 #pragma pack (1)
 typedef struct 

@@ -29,6 +29,11 @@ u8 rf_key_val = NO_KEY;
 static volatile uint32_t rf_decode_addr = 0xFFFFFFFF;
 static volatile uint8_t  rf_decode_key  = 0xFF;
 
+/* 配对判据状态：进入配对窗口时清零，窗口内按“连续同址帧数”计数 */
+static volatile uint8_t  pairing_success_count = 0;
+static volatile uint32_t pairing_addr = 0xFFFFFFFF;
+static volatile uint8_t  enable_pair_last = 0;
+
 /*
 遥控采集信号(低电平)：
 头: 236x50us = 11800us = 236
@@ -50,7 +55,14 @@ static void timer50us_hook(void)
     static volatile uint32_t decode_data = 0;                        // 解码数据(一般是24位，此处故意设置32位为了避免真的有24位全是1的有效信号存在，加长到32位杜绝这种情况发生)
     static volatile uint8_t  decode_bit_count = 0;                   // 解码位计数
     static volatile uint32_t decode_timeout_count = 0;               // 解码超时计数，超时后当作抬手，期间当作仍在按下，用于一些干扰导致的错码打断长按，变相提高容错率
-    static volatile uint8_t  pairing_success_count = 1;
+
+    /* 检测配对窗口上升沿：0x05 0x11 重新进入窗口时，从第 1 帧重新计数 */
+    if (enable_pair && !enable_pair_last)
+    {
+        pairing_success_count = 0;
+        pairing_addr = 0xFFFFFFFF;
+    }
+    enable_pair_last = enable_pair;
 
     /**
      * @note 电平滤波，用(io_level_filter)记录历史电平，连续 N 个周期保持一致认为是有效电平
@@ -87,10 +99,13 @@ static void timer50us_hook(void)
                 // 原接口
                 if (enable_pair && rf_decode_key == pair_code)
                 {
-                    if (sys_cb.RFAddrCode1 == rf_decode_addr)
+                    if (pairing_success_count && pairing_addr == rf_decode_addr)
                         pairing_success_count++;
                     else
+                    {
                         pairing_success_count = 1;
+                        pairing_addr = rf_decode_addr;
+                    }
                     sys_cb.RFAddrCode1 = rf_decode_addr;
 
                     if (pairing_success_count == PAIRING_SUCCESS_THRESHOLD)
@@ -100,7 +115,8 @@ static void timer50us_hook(void)
                 }
                 else if (enable_pair == 0)
                 {
-                    pairing_success_count = 1;
+                    pairing_success_count = 0;
+                    pairing_addr = 0xFFFFFFFF;
                     if (rf_decode_addr == RF433_CODE || rf_decode_addr == RF433_CODE2)
                     {
                         sys_cb.RFAddrCode1 = rf_decode_addr;
@@ -165,7 +181,10 @@ static const u16 timer_div[] = {
     /*1111*/    128 * 256,
 };
 
-#define APP_TIMER_CLK           24000000//(CONFIG_BT_NORMAL_HZ/2) //clk_get("timer")
+/* timer2 时钟：CON 的 SSEL[3:0]=1 选 OSC 口（外接 24MHz 晶振，TCFG_CLOCK_OSC_HZ=24000000），
+   PSET=0 不分频；PRD = 24MHz / 20kHz = 1200 → 每 50µs 进一次中断。
+   注意：本板 CONFIG_BT_NORMAL_HZ=96MHz，不能拿它/2 当 timer 时钟（APP_TIMER_CLK 必须等于实际 OSC 频率）。 */
+#define APP_TIMER_CLK           24000000
 #define MAX_TIME_CNT            0x7fff
 #define MIN_TIME_CNT            0x100
 #define TIMER_UNIT				1
@@ -212,14 +231,22 @@ void user_timer_init(void)
 	TIMER_PRD = prd_cnt;
 	request_irq(TIMER_VETOR, 3, user_timer_isr, 0);
 	// TIMER_CON = (index << 4) | BIT(0) | BIT(3);
+	/* SSEL=1（OSC 24MHz）+ PSET=0（不分频）+ MODE=01（定时）= 50µs */
 	TIMER_CON = (0b0001 << 10) | (index << 4) | BIT(0);
 }
 
 void rf433_gpio_init(void)
 {
-	gpio_set_die(RF_PIN, 1);
-	gpio_set_direction(RF_PIN, 1);
-    gpio_set_pull_up(RF_PIN, 0);
+	gpio_set_die(RF_PIN, 1); // 普通io输入
+	gpio_set_direction(RF_PIN, 1); // 输入模式
+    gpio_set_pull_up(RF_PIN, 0); // 不开上拉
+}
+
+/* 主控发 0x05 0x11 进入配对窗口时调用：计数与判据地址都从头开始 */
+void rf433_pair_reset(void)
+{
+    pairing_success_count = 0;
+    pairing_addr = 0xFFFFFFFF;
 }
 
 u8 rf_key_get_value(void)

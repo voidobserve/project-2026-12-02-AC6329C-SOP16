@@ -41,14 +41,15 @@
 
 #define UART_CBUF_SIZE          0x100   // UART缓冲区大小
 #define UART_FRAM_SIZE          0x100   // 单次数据包最大值(每次cbuf缓存达到fram或串口收到一次数据, 就会起一次中断)
+#define UART_PACKET_MAX_SIZE    32      // 单帧解包缓冲上限（当前最长帧 6 字节，留余量）
 
 /* ============================================================================
  * 外部变量声明
  * ============================================================================ */
 extern fc_effect_t fc_effect;           // 幻彩灯串效果数据
-extern u8 pair_index;                   // 配对索引
+extern volatile u8 pair_index;          // 配对索引
 extern u16 dingshi_cnt;                 // 定时计数器
-extern u8 enable_pair;                  // 配对使能标志
+extern volatile u8 enable_pair;         // 配对使能标志
 
 /* ============================================================================
  * 外部函数声明 - 系统函数
@@ -91,6 +92,7 @@ extern void rf433_pixel_color_bright_up(void);
 extern void rf433_pixel_color_bright_down(void);
 extern void rf433_rgbw_color_bright_up(void);
 extern void rf433_rgbw_color_bright_down(void);
+extern void rf433_pair_reset(void);
 
 /* ============================================================================
  * 静态变量定义
@@ -188,7 +190,7 @@ void uart_key_handle(uint8_t *buffer, uint32_t len);
  * @param len 数据长度
  * @return 校验码 (失败返回0xFF)
  */
-u8 creat_crc(u8 *cmd, u8 len)
+u8 creat_crc(u8 *cmd, u16 len)
 {
     if (cmd == NULL || len == 0)
         return 0xFF;
@@ -323,7 +325,7 @@ static void uart_u_task(void *arg)
     int ret;
     u32 uart_rxcnt = 0;
     uint8_t *rx_ptr = NULL;
-    uint8_t packet[10];
+    uint8_t packet[UART_PACKET_MAX_SIZE];
     uint32_t packet_len = 0;
 
     USER_DEBUG_PRINTF("uart_u_task start\n");
@@ -456,6 +458,12 @@ __restart:
     }
 
     uint32_t data_len = buffer[1];
+    if (data_len + 3 > UART_PACKET_MAX_SIZE)   // 超长帧直接丢弃并继续找下一个 0xEA
+    {
+        buffer++;
+        len--;
+        goto __restart;
+    }
     if (len < data_len + 3)
         return (uint32_t)-1;  // 无效数据包，完结
 
@@ -480,6 +488,12 @@ __restart:
  */
 void uart_key_handle(uint8_t *buffer, uint32_t len)
 {
+    /* 最小帧 EA LEN CMD DATA CRC = 5 字节；LEN 必须与传入帧长一致 */
+    if (buffer == NULL || len < 5 || buffer[0] != 0xEA)
+        return;
+    if (len != (uint32_t)buffer[1] + 3)
+        return;
+
     // 协议头和CRC校验
     if (buffer[0] == 0xEA)
     {
@@ -588,7 +602,13 @@ void uart_key_handle(uint8_t *buffer, uint32_t len)
                     break;
 
                 case 0x17: // 白光灯模式设置级数
-                    user_ex_white_light_set_level(buffer[4]);
+                    if (len >= 6)
+                    {
+                        uint8_t level = buffer[4];
+                        if (level < 1) level = 1;
+                        if (level > WHITE_LIGHT_MAX_LEVEL) level = WHITE_LIGHT_MAX_LEVEL;
+                        user_ex_white_light_set_level(level);
+                    }
                     uart_update_current_white_light_level(user_ex_white_light_get_level());
                     break;
 
@@ -676,14 +696,15 @@ void uart_key_handle(uint8_t *buffer, uint32_t len)
                 enable_pair = 1;
                 extern u16 pair_cnt;
                 pair_cnt = 0;
-                pair_index++;
-                if (pair_index > 2)
+                rf433_pair_reset();    // 每次 0x11 都从第 1 帧重新计数
+                if (pair_index == 0)   // 初值 0 按第 1 槽处理；成功后由 rf433_key_event_deal() 轮换到 2
                     pair_index = 1;
                 break;
             }
         }
         else if (buffer[2] == 0x04) // 音乐效果命令
         {
+            if (len < 6) return;   // 需要 2 字节能量数据（hi lo）
             music_adc = buffer[3] << 8 | buffer[4];
             mid_music_update(music_adc);   /* 2110：只有真正的能量帧才刷新中间段频谱 */
         }
@@ -691,6 +712,7 @@ void uart_key_handle(uint8_t *buffer, uint32_t len)
         {
             if (fc_effect.on_off_flag == DEVICE_ON)
             {
+                fc_effect.rgbw_on_off_flag = DEVICE_ON;   // 状态灯要出光，先打开段0输出门控
                 switch (buffer[3])
                 {
                 case 0x1D: // 待机状态 - 黄色
@@ -787,7 +809,7 @@ void fb_pair_state(u8 key_vv)
     fb_433_buf[0] = 0xEA;                       // 协议头
     fb_433_buf[1] = 0x02;                       // 数据长度
     fb_433_buf[2] = 0x05;                       // 配对命令
-    fb_433_buf[3] = 0x12;                       // 配对状态标识
+    fb_433_buf[3] = key_vv;                     // 配对状态标识（当前调用传 0x12）
     fb_433_buf[4] = creat_crc(fb_433_buf, 5);   // CRC校验
     
     uart_a_send_api(fb_433_buf, 5); // 串口返回配对状态

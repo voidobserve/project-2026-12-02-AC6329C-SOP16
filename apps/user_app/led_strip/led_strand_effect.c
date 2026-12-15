@@ -22,6 +22,7 @@
 extern void printf_buf(u8 *buf, u32 len);
 static void static_mode(void);
 static void ls_scene_effect(void);
+void music_effect(void);
 void fc_set_style_custom(void);
 static void strand_rainbow(void);
 void jump_mutil_c(void) ;
@@ -169,7 +170,7 @@ void pc_serial_debug_poweron(void *priv)
 void full_color_init(void)
 {
 
-//默认上电将七彩灯灭，等待音响来决定亮颜色
+    // 默认上电将七彩灯灭，等待音响来决定亮颜色
     fc_effect.rgbw.r = 0;
     fc_effect.rgbw.g = 0;
     fc_effect.rgbw.b = 0;
@@ -1341,6 +1342,27 @@ void ls_set_speed(uint8_t s)
     set_fc_effect();
 }
 
+/* 调速度/亮度等“只改参数”的路径：按当前状态重挂对应效果，不能一律按情景重装 */
+static void effect_refresh(void)
+{
+    switch (fc_effect.Now_state)
+    {
+    case IS_light_scene:
+        ls_scene_effect();
+        break;
+    case IS_light_music:
+        music_effect();
+        break;
+    case IS_STATIC:
+        static_mode();
+        break;
+    default:
+        break;
+    }
+    /* 2110：段1 始终是频谱，参数变更后补挂 */
+    mid_spectrum_attach();
+}
+
 void speed_fast(void)
 {
     if (fc_effect.dream_scene.speed > 100)
@@ -1352,12 +1374,8 @@ void speed_fast(void)
         fc_effect.dream_scene.speed = 50;
 
     }
-    ls_scene_effect();
-
     USER_DEBUG_PRINTF("fc_effect.dream_scene.speed  = %d", fc_effect.dream_scene.speed);
-    ls_scene_effect();
-    /* 2110：调速度这条路径不经过 set_fc_effect()，段1 要在这里补挂，否则中间段被情景动画抢走 */
-    mid_spectrum_attach();
+    effect_refresh();
 }
 
 void speed_slow(void)
@@ -1372,9 +1390,7 @@ void speed_slow(void)
 
     }
     USER_DEBUG_PRINTF("fc_effect.dream_scene.speed  = %d", fc_effect.dream_scene.speed);
-    ls_scene_effect();
-    /* 2110：同上，调速度后补挂段1 频谱 */
-    mid_spectrum_attach();
+    effect_refresh();
 
 }
 
@@ -2167,9 +2183,7 @@ void rf433_speed_adjust(void)
         }
     }
 
-    ls_scene_effect();
-    /* 2110：同上，调速度后补挂段1 频谱 */
-    mid_spectrum_attach();
+    /* speed_fast()/speed_slow() 内部已按当前状态重挂效果并补挂段1 */
 }
 
 //rgbw灯开关

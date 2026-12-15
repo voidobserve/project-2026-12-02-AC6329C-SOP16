@@ -13,6 +13,7 @@ extern u32 RF433_CODE2;
 u8 ble_state = 1; // 默认开启BLE模块
 
 static void user_cfg_migrate(void);   /* 升级后的默认值迁移，见文件后半段 */
+static int save_user_data_area3_now(void);   /* 立即写一次区域3（迁移/首次上电用） */
 
 /*******************************************************************************************************
 **函数名：上电读取FLASH里保存的指令数据
@@ -26,7 +27,7 @@ static void user_cfg_migrate(void);   /* 升级后的默认值迁移，见文件
 void read_flash_device_status_init(void)
 {
 #if 1
-    u8 res;
+    int res;
     save_flash_t save_flash3;
 
     memset((u8 *)&save_flash3, 0, sizeof(save_flash_t));
@@ -35,14 +36,14 @@ void read_flash_device_status_init(void)
 
     res = syscfg_read(CFG_USER_LED_LEDGTH_DATA, (u8 *)(&save_flash3), sizeof(save_flash_t));
 
-    if (save_flash3.header != HEADER_VALUE) // 第一次上电
+    if (res != (int)sizeof(save_flash_t) || save_flash3.header != HEADER_VALUE) // 第一次上电/数据不完整
     {
         fc_data_init();
         ble_state = 1; // 默认开启BLE模块
 
-        ble_state = save_flash3.ble_state;
         RF433_CODE = save_flash3.rf433_code;
         RF433_CODE2 = save_flash3.rf433_code2;
+        save_user_data_area3_now();   // 立即落 header：避免迁移提前返回时 VM 一直无效
     }
     else
     {
@@ -57,7 +58,8 @@ void read_flash_device_status_init(void)
     USER_DEBUG_PRINTF("vm read led  on_off: l%d , n%d\n", save_flash3.fc_save.last_led_on_off_flag, save_flash3.fc_save.led_on_off_flag);
     USER_DEBUG_PRINTF("vm read led1 on_off: l%d , n%d\n", save_flash3.fc_save.last_led1_on_off_flag, save_flash3.fc_save.led1_on_off_flag);
 
-#if USER_DEBUG_LOG_ENABLE
+    /* 仅调试强制重配时清配对码；开 USER_DEBUG_LOG_ENABLE 不会清（否则重启就要重配） */
+#if USER_RF433_FORCE_REPAIR_ON_BOOT
     RF433_CODE = 0xFFFF;
     RF433_CODE2 = 0xFFFF;
 #endif
@@ -66,8 +68,8 @@ void read_flash_device_status_init(void)
     /* 升级会保留 VM，这里按版本号把"新固件的默认值"补上（配对码不动） */
     user_cfg_migrate();
 
-    /* 升级会保留VM区，恢复出来的灯点数是旧固件写的（例如短边28颗时存的是113），
-       这里按当前固件的物理灯数重新固定，否则WS2812FX的numLEDs会比实际灯数小、末尾灯珠不亮 */
+    /* 升级会保留VM区，恢复出来的灯点数是旧固件写的（2100 为 113/115），
+       这里按当前固件的物理灯数（111）重新固定，避免 numLEDs 与当前配置不一致 */
     fc_led_num_fix();
 }
 
@@ -118,7 +120,8 @@ static void user_cfg_migrate(void)
         syscfg_write(CFG_BT_NAME, (uint8_t *)USER_CFG_BT_NAME, sizeof(USER_CFG_BT_NAME) - 1);
     }
 
-    save_user_data_area3();         /* 先落内容（300ms 后写） */
+    if (save_user_data_area3_now() != (int)sizeof(save_flash_t))
+        return;                     /* 内容没写成功就不写版本号，下次上电重跑迁移 */
     syscfg_write(CFG_USER_CFG_VER, (uint8_t *)&cur, sizeof(cur));   /* 最后写版本 */
 }
 
@@ -141,6 +144,23 @@ void save_user_data_area3(void)
 // static uint32_t save_user_data_area3_timeout_p100ms_count = 0;  // 写FLASH超时自动保存计数
 static uint32_t save_user_data_area3_timeout_p10ms_count = 0; // 写FLASH超时自动保存计数
 
+static int save_user_data_area3_now(void)
+{
+    save_flash_t save_data;
+    int ret;
+
+    save_data.header = HEADER_VALUE;
+    save_data.ble_state = ble_state;
+    save_data.rf433_code = RF433_CODE;
+    save_data.rf433_code2 = RF433_CODE2;
+    memcpy((u8 *)(&save_data.fc_save), (u8 *)(&fc_effect), sizeof(fc_effect_t));
+    ret = syscfg_write(CFG_USER_LED_LEDGTH_DATA, (u8 *)(&save_data), sizeof(save_flash_t));
+    USER_DEBUG_PRINTF("rgbw on_off: l%d , n%d\n", save_data.fc_save.last_rgbw_on_off_flag, save_data.fc_save.rgbw_on_off_flag);
+    USER_DEBUG_PRINTF("led  on_off: l%d , n%d\n", save_data.fc_save.last_led_on_off_flag, save_data.fc_save.led_on_off_flag);
+    USER_DEBUG_PRINTF("led1 on_off: l%d , n%d\n", save_data.fc_save.last_led1_on_off_flag, save_data.fc_save.led1_on_off_flag);
+    return ret;
+}
+
 void save_user_data_area3(void)
 {
     // save_user_data_area3_timeout_p100ms_count = 30;
@@ -153,17 +173,8 @@ void save_user_data_area3_deal(void)
     if (save_user_data_area3_timeout_p10ms_count && --save_user_data_area3_timeout_p10ms_count == 0)
     {
         USER_DEBUG_PRINTF("%s\n", __func__);
-
-        save_flash_t save_data;
-        save_data.header = HEADER_VALUE;
-        save_data.ble_state = ble_state;
-        save_data.rf433_code = RF433_CODE;
-        save_data.rf433_code2 = RF433_CODE2;
-        memcpy((u8 *)(&save_data.fc_save), (u8 *)(&fc_effect), sizeof(fc_effect_t));
-        syscfg_write(CFG_USER_LED_LEDGTH_DATA, (u8 *)(&save_data), sizeof(save_flash_t));
-        USER_DEBUG_PRINTF("rgbw on_off: l%d , n%d\n", save_data.fc_save.last_rgbw_on_off_flag, save_data.fc_save.rgbw_on_off_flag);
-        USER_DEBUG_PRINTF("led  on_off: l%d , n%d\n", save_data.fc_save.last_led_on_off_flag, save_data.fc_save.led_on_off_flag);
-        USER_DEBUG_PRINTF("led1 on_off: l%d , n%d\n", save_data.fc_save.last_led1_on_off_flag, save_data.fc_save.led1_on_off_flag);
+        if (save_user_data_area3_now() != (int)sizeof(save_flash_t))
+            USER_DEBUG_PRINTF("save area3 failed\n");
     }
 }
 #endif

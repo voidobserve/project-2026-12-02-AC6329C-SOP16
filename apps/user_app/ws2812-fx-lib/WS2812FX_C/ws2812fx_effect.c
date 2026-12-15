@@ -962,7 +962,13 @@ void set_music_fs_trg(u8 p)
     // m_fs.rise_tag = p;   // 100
     // m_fs2.rise_tag = p*4-3;   // 100  *4是因为原来的15，另外一个是60，是15的4倍
     m_fs.rise_tag = p * USER_WS2812_SEGMENT_1_LEN / 19;
-    m_fs2.rise_tag = (p * 4 - 3) * USER_WS2812_SEGMENT_2_LEN / 60;
+    /* p=0 时 (p*4-3) 会按无符号下溢成 65532，被 music_fs_green_blue2() 夹成满段；
+       这里先算有符号值并钳到 0，避免低能量时两侧瞬间长满。 */
+    {
+        int v = (int)p * 4 - 3;
+        if (v < 0) v = 0;
+        m_fs2.rise_tag = (uint16_t)(v * USER_WS2812_SEGMENT_2_LEN / 60);
+    }
 }
 
 
@@ -4178,9 +4184,10 @@ void mid_music_tick(void)
             mid_spec_rotate_pend = 1;
     }
 
-    /* 只在频谱段全黑时换款，判据与 mid_spectrum_effect() 开头一致 */
+    /* 只在频谱段全黑时换款：超时清黑，或档位为 0 且柱高已退到 0 */
     if (mid_spec_rotate_pend
-        && (mid_music_idle_ms >= MID_MUSIC_TIMEOUT_MS || mid_music_level == 0))
+        && (mid_music_idle_ms >= MID_MUSIC_TIMEOUT_MS
+            || (mid_music_level == 0 && mid_anim.c_pos == 0)))
     {
         mid_spec_rotate_pend = 0;
         mid_spec_rotate_ms   = 0;
@@ -4400,10 +4407,8 @@ static void mid_dbg_dump(uint8_t target)
 #endif
 
 #if LED_COUNT_TEST_ENABLE
-/* 配置范围自检：把 0 ~ led_num-1（中间段 + 两侧）全部刷红。
- *
- * 怎么判：只要有一颗灯**不是红的**，它就超出了配置范围——那正是"停歌后零星残留"的来源。
- * 全红 = 每一颗都在缓冲里，残留就不是"写少了"造成的，要往输出/硬件查。
+/* 接线自检：只把段1（PA7/LEDC0 那一路）刷红、其余全黑，用来确认哪一路物理灯带接在 PA7 上。
+ * 短的那一路变红 -> 接线和配置一致；长的那一路变红 -> 两路接反了。
  * 用完把 user_config.h 的 LED_COUNT_TEST_ENABLE 改回 0。
  */
 static void mid_count_test(void)

@@ -83,7 +83,7 @@
 
 extern u32 RF433_CODE;
 extern u32 RF433_CODE2;
-extern u8  enable_pair;
+extern volatile u8 enable_pair;
 
 #define RF_PAIR_KEY_VALUE   (0xFE)  // 用于配对的私有按键消息索引，如果有遥控按键值与其相同，则改变这个值来避开，以免出问题
 

@@ -92,6 +92,7 @@ void WS2812FX_service()
   if(_running || _triggered) {
     unsigned long now = millis(); // Be aware, millis() rolls over every 49 days
     uint8_t doShow = false;
+    uint8_t skip_show = false;
     for(uint8_t i=0; i < _active_segments_len; i++) {
       if(_active_segments[i] != INACTIVE_SEGMENT) {
         _seg     = &_segments[_active_segments[i]];
@@ -102,6 +103,7 @@ void WS2812FX_service()
           // SET_FRAME;
           doShow = true;
           uint16_t delay = _seg->mode();
+          if(delay == 0xffff) skip_show = true;
           _seg_rt->next_time = now + max(delay, SPEED_MIN);
           _seg_rt->counter_mode_call++;
         }
@@ -111,7 +113,7 @@ void WS2812FX_service()
     if(doShow) {
     //  delay(1); // for ESP32 (see https://forums.adafruit.com/viewtopic.php?f=47&t=117327)
       
-      if(delay != 0xffff)
+      if(!skip_show)
       WS2812FX_show();
     }
     _triggered = false;
@@ -615,7 +617,6 @@ void set_seg_forward_out(uint8_t s, uint16_t ms)
     _segment_runtimes[s].next_time = ms;
   }
 }
-
 
 
 

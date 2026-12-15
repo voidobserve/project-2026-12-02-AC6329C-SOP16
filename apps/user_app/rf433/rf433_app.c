@@ -41,7 +41,7 @@ extern void fb_pair_state(u8 key_vv);
 #define long_press 0x1
 #define hold_press 0x2
 
-u8 enable_pair = 0;
+volatile u8 enable_pair = 0;
 volatile u8 pair_index = 0;
 
 #if 0
@@ -123,25 +123,37 @@ void rf433_key_event_deal(struct sys_event *event)
     u8 key_event = event->u.key.event;
     u8 key_value = event->u.key.value;
 
+    if (event->u.key.type != KEY_DRIVER_TYPE_RF433)
+        return;  // 只处理 433 按键事件
+
     if (enable_pair)
     {
         if (key_value == RF_PAIR_KEY_VALUE)
         {
-            if (/*key_value == pair_code &&*/ pair_index == 1)
+            if (pair_index == 1)
             {
                 fb_pair_state(0x12);
                 RF433_CODE = sys_cb.RFAddrCode1;
                 save_user_data_area3();
             }
-            if (/*key_value == pair_code &&*/ pair_index == 2)
+            else if (pair_index == 2)
             {
                 fb_pair_state(0x12);
                 RF433_CODE2 = sys_cb.RFAddrCode1;
                 save_user_data_area3();
             }
+            else
+            {
+                return;
+            }
+            enable_pair = 0;                              /* 一个窗口只配一个遥控 */
+            pair_index = (pair_index == 1) ? 2 : 1;       /* 下一次 0x11 写另一个槽 */
         }
         return;  // 对码时不响应其他按键
     }
+
+    if (key_value == RF_PAIR_KEY_VALUE)
+        return;  // 内部配对事件值不当普通键上报
 
     if (key_event == KEY_EVENT_CLICK)
     {   // 短按

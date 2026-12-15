@@ -19,11 +19,11 @@ typedef struct {
 
 
 extern void rf433_gpio_init(void);
+extern void rf433_pair_reset(void);
 
 
 
 #endif
-
 
 
 
