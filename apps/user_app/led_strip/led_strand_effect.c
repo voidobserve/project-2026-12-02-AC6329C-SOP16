@@ -1996,9 +1996,11 @@ void aws_pixels_dynamic_mode_change(u8 dir)
         return;
     }
 
-    if (fc_effect.Now_state !=
-        IS_light_music) // fc_effect.Now_state 等于 IS_light_music 时，会发送music_on出去，所以在这里不需要发送music_on出去
+    if (fc_effect.Now_state != IS_light_music) {
+        /* fc_effect.Now_state 等于 IS_light_music 时，
+        会发送music_on出去，所以在这里不需要发送music_on出去 */ 
         fb_rf433_music_on_off(0);
+    }
     set_fc_effect();
     save_user_data_area3();
 }
@@ -2528,14 +2530,6 @@ void mid_spectrum_attach(void)
         10, // 10ms 一帧，跟能量帧同节拍
         SIZE_MEDIUM);
 
-#if LED_COUNT_TEST_ENABLE
-    /* 计数自检：两侧压成常黑，只剩中间段红色，方便数颗数 */
-    WS2812FX_setSegment_colorOptions(
-        USER_SEGMENT2_INDEX, user_led_segments[USER_SEGMENT2_INDEX].start,
-        user_led_segments[USER_SEGMENT2_INDEX].end, &WS2812FX_mode_static,
-        BLACK, 0, 0);
-#endif
-
 #if USER_DEBUG_LOG_ENABLE
     // USER_DEBUG_PRINTF("ATTACH seg1=%u..%u(len%u) seg2=%u..%u(len%u) total=%u\n",
     //                   user_led_segments[USER_SEGMENT1_INDEX].start,
@@ -2546,8 +2540,9 @@ void mid_spectrum_attach(void)
     //                   USER_WS2812_SEGMENT_2_LEN, fc_effect.led_num);
 #endif
 
-    WS2812FX_start();
-    WS2812FX_trigger();
+    /* 只复位/触发段1：不调用全局 WS2812FX_start()/trigger()，避免清掉或提前推进段2。 */
+    WS2812FX_resetSegmentRuntime(USER_SEGMENT1_INDEX);
+    WS2812FX_triggerSegment(USER_SEGMENT1_INDEX);
 }
 
 /************************************************** 总效果调度函数 *****************************************************/

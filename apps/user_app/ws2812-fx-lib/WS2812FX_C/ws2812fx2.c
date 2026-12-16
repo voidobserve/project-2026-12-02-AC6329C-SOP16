@@ -53,6 +53,8 @@ Segment_runtime _segment_runtimes
     [MAX_NUM_ACTIVE_SEGMENTS]; // array of segment runtimes (16 bytes per element)
 static uint8_t _active_segments
     [MAX_NUM_ACTIVE_SEGMENTS]; // array of active segments (1 bytes per element)
+static uint8_t _seg_triggered
+    [MAX_NUM_ACTIVE_SEGMENTS]; // 每段待立即刷新标志，下标与 _active_segments 对齐
 static uint8_t _segments_len = 0; // size of _segments array
 uint8_t _active_segments_len =
     0; // size of _segments_runtime and _active_segments arrays
@@ -86,37 +88,65 @@ void WS2812FX_init(uint16_t num_leds, uint8_t type)
     Adafruit_NeoPixel_setBrightness(DEFAULT_BRIGHTNESS + 1);
 }
 
+static uint8_t WS2812FX_hasSegmentTrigger(void)
+{
+    for (uint8_t i = 0; i < _active_segments_len; i++) {
+        if (_active_segments[i] != INACTIVE_SEGMENT && _seg_triggered[i])
+            return 1;
+    }
+    return 0;
+}
+
 void WS2812FX_service()
 {
-    if (_running || _triggered) {
-        unsigned long now =
-            millis(); // Be aware, millis() rolls over every 49 days
-        uint8_t doShow = false;
-        uint8_t skip_show = false;
-        for (uint8_t i = 0; i < _active_segments_len; i++) {
-            if (_active_segments[i] != INACTIVE_SEGMENT) {
-                _seg = &_segments[_active_segments[i]];
-                _seg_len = (uint16_t)(_seg->stop - _seg->start + 1);
-                _seg_rt = &_segment_runtimes[i];
-                CLR_FRAME_CYCLE;
-                if (now >= _seg_rt->next_time || _triggered) {
-                    // SET_FRAME;
-                    doShow = true;
-                    uint16_t delay = _seg->mode();
-                    if (delay == 0xffff)
-                        skip_show = true;
-                    _seg_rt->next_time = now + max(delay, SPEED_MIN);
-                    _seg_rt->counter_mode_call++;
-                }
-            }
-        }
-        if (doShow) {
-            //  delay(1); // for ESP32 (see https://forums.adafruit.com/viewtopic.php?f=47&t=117327)
+    uint8_t was_running = _running;
 
-            if (!skip_show)
-                WS2812FX_show();
+    if (!was_running && !_triggered && !WS2812FX_hasSegmentTrigger())
+        return;
+
+    unsigned long now =
+        millis(); // Be aware, millis() rolls over every 49 days
+    uint8_t doShow = false;
+    uint8_t skip_show = false;
+    for (uint8_t i = 0; i < _active_segments_len; i++) {
+        if (_active_segments[i] == INACTIVE_SEGMENT) {
+            _seg_triggered[i] = 0; // 清掉已失活槽位的残留 trigger
+            continue;
         }
-        _triggered = false;
+
+        _seg = &_segments[_active_segments[i]];
+        _seg_len = (uint16_t)(_seg->stop - _seg->start + 1);
+        _seg_rt = &_segment_runtimes[i];
+        CLR_FRAME_CYCLE;
+
+        /* 先取出并清掉本段的 trigger，再调用 mode()。
+           mode() 内部再次 triggerSegment() 时，标志会留到下一轮，用于立即刷新。 */
+        uint8_t seg_trigger = _seg_triggered[i];
+        _seg_triggered[i] = 0;
+
+        /* 关键：now >= next_time 只在系统运行时才让对应段跑；
+           停止状态下只允许显式 trigger 的段跑一次，避免把别的段带起来。 */
+        if ((was_running && now >= _seg_rt->next_time) || _triggered ||
+            seg_trigger) {
+            // SET_FRAME;
+            doShow = true;
+            uint16_t delay = _seg->mode();
+            if (delay == 0xffff)
+                skip_show = true;
+            _seg_rt->next_time = now + max(delay, SPEED_MIN);
+            _seg_rt->counter_mode_call++;
+        }
+    }
+    if (doShow) {
+        //  delay(1); // for ESP32 (see https://forums.adafruit.com/viewtopic.php?f=47&t=117327)
+
+        if (!skip_show)
+            WS2812FX_show();
+    }
+    _triggered = false;
+    if (!was_running) {
+        /* 停止状态下 mode() 里再排的 trigger 不留到后面，避免无人叫停地反复刷帧 */
+        memset(_seg_triggered, 0, sizeof(_seg_triggered));
     }
 }
 
@@ -181,6 +211,8 @@ void WS2812FX_show(void)
 
 void WS2812FX_start()
 {
+    /* 全局启动：重置所有 active 段的 runtime 并置 running。
+       只重启某一段请用 WS2812FX_resetSegmentRuntime(seg)，不要用本函数。 */
     WS2812FX_resetSegmentRuntimes(); //这个会将效果中的step重置
     _running = true;
 }
@@ -204,7 +236,19 @@ void WS2812FX_resume()
 
 void WS2812FX_trigger()
 {
+    /* 触发所有 active 段；只立即刷新某一段请用 WS2812FX_triggerSegment(seg)。 */
     _triggered = true;
+}
+
+/* 只触发指定段：service 只会让这一段立即跑，不动其他段的 next_time/step */
+void WS2812FX_triggerSegment(uint8_t seg)
+{
+    for (uint8_t i = 0; i < _active_segments_len; i++) {
+        if (_active_segments[i] == seg) {
+            _seg_triggered[i] = 1;
+            break;
+        }
+    }
 }
 
 void WS2812FX_setMode(mode_ptr m)
@@ -330,7 +374,7 @@ uint8_t WS2812FX_isRunning()
 
 uint8_t WS2812FX_isTriggered()
 {
-    return _triggered;
+    return (_triggered || WS2812FX_hasSegmentTrigger()) ? 1 : 0;
 }
 
 uint8_t WS2812FX_isFrame()
@@ -553,6 +597,7 @@ void WS2812FX_addActiveSegment(uint8_t seg)
     for (uint8_t i = 0; i < _active_segments_len; i++) {
         if (_active_segments[i] == INACTIVE_SEGMENT) {
             _active_segments[i] = seg;
+            _seg_triggered[i] = 0;
             WS2812FX_resetSegmentRuntime(seg);
             break;
         }
@@ -564,6 +609,7 @@ void WS2812FX_removeActiveSegment(uint8_t seg)
     for (uint8_t i = 0; i < _active_segments_len; i++) {
         if (_active_segments[i] == seg) {
             _active_segments[i] = INACTIVE_SEGMENT;
+            _seg_triggered[i] = 0;
         }
     }
 }
@@ -577,6 +623,7 @@ void WS2812FX_swapActiveSegment(uint8_t oldSeg, uint8_t newSeg)
     for (uint8_t i = 0; i < _active_segments_len; i++) {
         if (_active_segments[i] == oldSeg) {
             _active_segments[i] = newSeg;
+            _seg_triggered[i] = 0;
 
             // reset all runtime parameters EXCEPT next_time,
             // allowing the current animation frame to complete
@@ -613,6 +660,7 @@ void WS2812FX_resetSegments()
 void WS2812FX_setSegmentsInactive(void)
 {
     memset(_active_segments, INACTIVE_SEGMENT, _active_segments_len);
+    memset(_seg_triggered, 0, sizeof(_seg_triggered));
 }
 
 /* 切换效果前调用：
@@ -629,14 +677,17 @@ void WS2812FX_resetSegmentRuntimes()
 {
     memset(_segment_runtimes, 0,
            _active_segments_len * sizeof(Segment_runtime));
+    memset(_seg_triggered, 0, sizeof(_seg_triggered));
 }
 
 void WS2812FX_resetSegmentRuntime(uint8_t seg)
 {
+    /* 只清指定 active 段的 runtime；不改变 _running，也不清效果函数的静态全局状态。 */
     uint8_t *ptr =
         (uint8_t *)memchr(_active_segments, seg, _active_segments_len);
     if (ptr == NULL)
         return; // segment not active
+    _seg_triggered[ptr - _active_segments] = 0;
     memset(&_segment_runtimes[ptr - _active_segments], 0,
            sizeof(Segment_runtime));
 }

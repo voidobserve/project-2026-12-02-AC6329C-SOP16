@@ -308,19 +308,6 @@ void main_while(void *priv)
     _5s_close();
     mid_music_tick(); //2110：中间段频谱的能量空闲计时（500ms 无帧则全黑）
 
-#if LED_COUNT_TEST_ENABLE
-    /* 计数自检：上电后主控还没下发开机命令时，set_fc_effect() 不会动，段1 也就挂不上。
-       这里每秒重挂一次，保证中间段一上电就是红色的。 */
-    {
-        static uint16_t cnt_attach_ms = 0;
-
-        cnt_attach_ms += 10;
-        if (cnt_attach_ms >= 1000) {
-            cnt_attach_ms = 0;
-            mid_spectrum_attach();
-        }
-    }
-#endif
 }
 
 void task_timer_10ms_isr(void *priv)

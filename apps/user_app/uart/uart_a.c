@@ -505,10 +505,12 @@ void uart_key_handle(uint8_t *buffer, uint32_t len)
     // 协议头和CRC校验
     if (buffer[0] == 0xEA) {
 #if USER_DEBUG_LOG_ENABLE
-        if (buffer[2] != 0x04) // 屏蔽能量数据
+        if (buffer[2] != 0x04) {
+            // 不是能量数据，打印对应的数据包
             uart_buffer_print("UART_RX_PACKET", buffer, len,
                               0x80000000 | ((buffer[2] << 8) & 0xFF00) |
                                   ((buffer[3]) & 0xFF));
+        }
 #endif
 
         if (buffer[2] == 0x05) // 按键扩展命令
@@ -520,7 +522,7 @@ void uart_key_handle(uint8_t *buffer, uint32_t len)
                     rf433_reset_mode();
                     break;
 
-                case 0x01: // 强制开幻彩 (IO按键总开关) 
+                case 0x01: // 强制开幻彩 (IO按键总开关)
                     fc_effect.led_on_off_flag = DEVICE_ON;
                     fc_effect.led1_on_off_flag = DEVICE_ON;
                     color_ctrl_f = 1;

@@ -4108,52 +4108,10 @@ static void mid_dbg_dump(uint8_t target)
 }
 #endif
 
-#if LED_COUNT_TEST_ENABLE
-/* 接线自检：只把段1（PA7/LEDC0 那一路）刷红、其余全黑，用来确认哪一路物理灯带接在 PA7 上。
- * 短的那一路变红 -> 接线和配置一致；长的那一路变红 -> 两路接反了。
- * 用完把 user_config.h 的 LED_COUNT_TEST_ENABLE 改回 0。
- */
-static void mid_count_test(void)
-{
-#if USER_DEBUG_LOG_ENABLE
-    // static uint16_t ms = 0;
-#endif
-
-    /* 自检期间强制"幻彩常开"：输出层在 led_on_off_flag==OFF 时会把缓冲清零，
-       上电后主控还没发开机命令，不加这句就永远看不到红色 */
-    fc_effect.on_off_flag = DEVICE_ON;
-    fc_effect.led_on_off_flag = DEVICE_ON;
-    fc_effect.led1_on_off_flag = DEVICE_ON;
-    fc_effect.rgbw_on_off_flag = DEVICE_OFF; /* 独立 RGB 灯灭掉，免得干扰 */
-
-    /* 只把"频谱段"刷红、其余全黑：用来确认到底是哪一路物理灯带接在 PA7(LEDC0) 上。
-       短的那一路变红 -> 接线和配置一致；长的那一路变红 -> 两路接反了。 */
-    Adafruit_NeoPixel_fill(BLACK, 0, fc_effect.led_num);
-    Adafruit_NeoPixel_fill(RED, _seg->start, _seg_len);
-
-    // USER_DEBUG_PRINTF("_seg->start == %u\n", (uint16_t)_seg->start);
-    // USER_DEBUG_PRINTF("_seg_len == %u\n", (uint16_t)_seg_len);
-
-#if USER_DEBUG_LOG_ENABLE
-    // ms += 100; /* 本效果 100ms 一帧 */
-    // if (ms >= 1000) {
-    //     ms = 0;
-    //     USER_DEBUG_PRINTF("COUNT seg1-red seg1=%u..%u len=%u total=%u\n",
-    //                       _seg->start, _seg->stop, _seg_len, fc_effect.led_num);
-    // }
-#endif
-}
-#endif
-
 /* 段1 的效果函数：没有能量信号时整段全黑 */
 u16 mid_spectrum_effect(void)
 {
     u8 target;
-
-#if LED_COUNT_TEST_ENABLE
-    mid_count_test();
-    return 100;
-#endif
 
     /* 能量帧真的停了：整段清黑 + 状态复位 */
     if (mid_music_idle_ms >= MID_MUSIC_TIMEOUT_MS) {
@@ -4165,7 +4123,7 @@ u16 mid_spectrum_effect(void)
 #if USER_DEBUG_LOG_ENABLE
         mid_dbg_dump(0);
 #endif
-        WS2812FX_trigger(); /* 保证这一帧立刻送出去，避免"清了没发" */
+        WS2812FX_triggerSegment(1); /* 段1（USER_SEGMENT1_INDEX）；只刷段1，不推进段2 */
         return 10;
     }
 
