@@ -4,6 +4,7 @@
 #include "debug.h"
 #include "my_effect.h"
 #include "led_strand_effect.h"
+#include "user_config.h"
 
 extern void ledc_send_rgbbuf_isr(u8 index, u8 *rgbbuf, u32 led_num,
                                  u16 again_cnt);
@@ -122,6 +123,30 @@ void ws281x_show(unsigned char *pixels_pattern, unsigned short pattern_size)
 #if WS2812_LEDC1_SINGLE_TEST_ENABLE
     memset(led_val_buf1, 0x00, sizeof(led_val_buf1)); /* 单灯测试：幻彩1熄灭 */
 #endif
+
+#if USER_DEBUG_LOG_ENABLE
+    /* 调试：每秒打印一次真正送 LEDC0 的短灯缓冲，判断是"没填进缓冲"还是"填了没送出去" */
+    // {
+    //     static uint32_t last_dbg_ms = 0;
+    //     uint32_t now_ms = (uint32_t)jiffies_msec();
+    //     if (last_dbg_ms == 0 ||
+    //         (uint32_t)(now_ms - last_dbg_ms) >= 1000) {
+    //         last_dbg_ms = now_ms;
+    //         USER_DEBUG_PRINTF(
+    //             "SHOW on=%u led=%u led1=%u rgbw=%u white=%u st=%u size=%u n=%u "
+    //             "pat=%u,%u,%u buf=%u,%u,%u\n",
+    //             fc_effect.on_off_flag, fc_effect.led_on_off_flag,
+    //             fc_effect.led1_on_off_flag, fc_effect.rgbw_on_off_flag,
+    //             user_ex_white_light_get_power(), (unsigned)fc_effect.Now_state,
+    //             pattern_size, huancai1_num,
+    //             (pattern_size > 5) ? pixels_pattern[3] : 0,
+    //             (pattern_size > 5) ? pixels_pattern[4] : 0,
+    //             (pattern_size > 5) ? pixels_pattern[5] : 0, led_val_buf1[0],
+    //             led_val_buf1[1], led_val_buf1[2]);
+    //     }
+    // }
+#endif
+
     ledc_send_rgbbuf_isr(0, led_val_buf1, huancai1_num / 3, 0);
 
     /* 幻彩2驱动 ******************************************************************************************************/

@@ -267,6 +267,16 @@ static void user_uart_isr_cb(void *ut_bus, u32 status)
 }
 #elif (UART_DEV_USAGE_TEST_SEL == 2)
 #if USER_DEBUG_LOG_ENABLE
+/**
+ * @brief 格式化并打印UART数据缓冲区及其对应的协议命令名称
+ * @param tag 日志标签，用于标识UART收发方向或数据类型
+ * @param buffer 待读取并打印的数据缓冲区
+ * @param size buffer中待打印的有效字节数
+ * @param flags 命令标志：bit31置位表示接收命令，bit30置位表示发送命令，
+ *              低16位由协议的命令字节组成；0表示仅打印原始缓冲区
+ * @note 输出格式包含标签、有效数据长度和十六进制字节；
+ *       若flags中未找到对应命令，则在末尾标记为未知命令
+ */
 static void uart_buffer_print(uint8_t *tag, uint8_t *buffer, u32 size,
                               u32 flags)
 {
@@ -510,7 +520,7 @@ void uart_key_handle(uint8_t *buffer, uint32_t len)
                     rf433_reset_mode();
                     break;
 
-                case 0x01: // 强制开幻彩 (IO按键总开关)
+                case 0x01: // 强制开幻彩 (IO按键总开关) 
                     fc_effect.led_on_off_flag = DEVICE_ON;
                     fc_effect.led1_on_off_flag = DEVICE_ON;
                     color_ctrl_f = 1;

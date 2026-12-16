@@ -201,6 +201,8 @@ void fb_led_on_off_state(void)
 
 void soft_turn_on_the_light(void) //软开灯处理
 {
+    USER_DEBUG_PRINTF("%s %d\n", __FUNCTION__, __LINE__);
+
     fc_effect.on_off_flag = DEVICE_ON;
     // fc_effect.rgbw_on_off_flag = DEVICE_ON;
     // fc_effect.led_on_off_flag = DEVICE_ON; //幻彩灯开关
@@ -253,8 +255,10 @@ void set_on_off_led(u8 on_off)
 }
 
 /***************************************************软件关机*****************************************************/
-void soft_turn_off_lights(void) //软关灯处理
+void soft_turn_off_lights(void) // 软关灯处理
 {
+    USER_DEBUG_PRINTF("%s %d\n", __FUNCTION__, __LINE__);
+
     if (fc_effect.on_off_flag == DEVICE_ON) { // 记录主机关机前状态
         fc_effect.last_rgbw_on_off_flag = fc_effect.rgbw_on_off_flag;
         fc_effect.last_led_on_off_flag = fc_effect.led_on_off_flag;
@@ -2002,7 +2006,7 @@ void aws_pixels_dynamic_mode_change(u8 dir)
 //恢复灯光的默认状态
 void rf433_reset_mode(void)
 {
-    USER_DEBUG_PRINTF("rf433_reset_mode");
+    USER_DEBUG_PRINTF("%s %d\n", __FUNCTION__, __LINE__);
     // ledreset_f = 0;
     fc_effect.rgbw.r = 0;
     fc_effect.rgbw.g = 0;
@@ -2533,13 +2537,13 @@ void mid_spectrum_attach(void)
 #endif
 
 #if USER_DEBUG_LOG_ENABLE
-    USER_DEBUG_PRINTF("ATTACH seg1=%u..%u(len%u) seg2=%u..%u(len%u) total=%u\n",
-                      user_led_segments[USER_SEGMENT1_INDEX].start,
-                      user_led_segments[USER_SEGMENT1_INDEX].end,
-                      USER_WS2812_SEGMENT_1_LEN,
-                      user_led_segments[USER_SEGMENT2_INDEX].start,
-                      user_led_segments[USER_SEGMENT2_INDEX].end,
-                      USER_WS2812_SEGMENT_2_LEN, fc_effect.led_num);
+    // USER_DEBUG_PRINTF("ATTACH seg1=%u..%u(len%u) seg2=%u..%u(len%u) total=%u\n",
+    //                   user_led_segments[USER_SEGMENT1_INDEX].start,
+    //                   user_led_segments[USER_SEGMENT1_INDEX].end,
+    //                   USER_WS2812_SEGMENT_1_LEN,
+    //                   user_led_segments[USER_SEGMENT2_INDEX].start,
+    //                   user_led_segments[USER_SEGMENT2_INDEX].end,
+    //                   USER_WS2812_SEGMENT_2_LEN, fc_effect.led_num);
 #endif
 
     WS2812FX_start();

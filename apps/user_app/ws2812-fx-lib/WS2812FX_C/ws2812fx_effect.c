@@ -4099,12 +4099,12 @@ static void mid_dbg_dump(uint8_t target)
         }
     }
 
-    USER_DEBUG_PRINTF("MID adc=%u lvl=%u st=%u tgt=%u pos=%u top=%u stp=%u "
-                      "idle=%u rot=%u n=%u hi=%u run=%u\n",
-                      mid_dbg_adc, mid_music_level, mid_spectrum_i, target,
-                      mid_anim.c_pos, mid_anim.top_pos, mid_anim.step,
-                      mid_music_idle_ms, mid_spec_rotate_ms / 1000, n, hi,
-                      WS2812FX_isRunning());
+    // USER_DEBUG_PRINTF("MID adc=%u lvl=%u st=%u tgt=%u pos=%u top=%u stp=%u "
+    //                   "idle=%u rot=%u n=%u hi=%u run=%u\n",
+    //                   mid_dbg_adc, mid_music_level, mid_spectrum_i, target,
+    //                   mid_anim.c_pos, mid_anim.top_pos, mid_anim.step,
+    //                   mid_music_idle_ms, mid_spec_rotate_ms / 1000, n, hi,
+    //                   WS2812FX_isRunning());
 }
 #endif
 
@@ -4115,7 +4115,9 @@ static void mid_dbg_dump(uint8_t target)
  */
 static void mid_count_test(void)
 {
-    static uint16_t ms = 0;
+#if USER_DEBUG_LOG_ENABLE
+    // static uint16_t ms = 0;
+#endif
 
     /* 自检期间强制"幻彩常开"：输出层在 led_on_off_flag==OFF 时会把缓冲清零，
        上电后主控还没发开机命令，不加这句就永远看不到红色 */
@@ -4129,12 +4131,17 @@ static void mid_count_test(void)
     Adafruit_NeoPixel_fill(BLACK, 0, fc_effect.led_num);
     Adafruit_NeoPixel_fill(RED, _seg->start, _seg_len);
 
-    ms += 100; /* 本效果 100ms 一帧 */
-    if (ms >= 1000) {
-        ms = 0;
-        USER_DEBUG_PRINTF("COUNT seg1-red seg1=%u..%u len=%u total=%u\n",
-                          _seg->start, _seg->stop, _seg_len, fc_effect.led_num);
-    }
+    // USER_DEBUG_PRINTF("_seg->start == %u\n", (uint16_t)_seg->start);
+    // USER_DEBUG_PRINTF("_seg_len == %u\n", (uint16_t)_seg_len);
+
+#if USER_DEBUG_LOG_ENABLE
+    // ms += 100; /* 本效果 100ms 一帧 */
+    // if (ms >= 1000) {
+    //     ms = 0;
+    //     USER_DEBUG_PRINTF("COUNT seg1-red seg1=%u..%u len=%u total=%u\n",
+    //                       _seg->start, _seg->stop, _seg_len, fc_effect.led_num);
+    // }
+#endif
 }
 #endif
 

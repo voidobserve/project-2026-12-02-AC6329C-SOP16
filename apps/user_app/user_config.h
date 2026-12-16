@@ -54,7 +54,7 @@
  * 判读：红色有几颗 = 配置里的 USER_WS2812_SEGMENT_1_LEN 写对没有；
  *       红色之外还有别的颜色 -> 物理颗数比配置多，那些灯永远不被写。
  * ============================================================ */
-#define LED_COUNT_TEST_ENABLE 1
+#define LED_COUNT_TEST_ENABLE 0
 #define MID_COUNT_STEP_MS     300 /* 逐颗点灯自检：红点每颗停多久 */
 
 #endif /* __USER_CONFIG_H__ */

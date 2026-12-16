@@ -536,9 +536,9 @@ void WS2812FX_setSegment_colorsOptions(uint8_t n, uint16_t start, uint16_t stop,
 
         WS2812FX_setColors(n, (uint32_t *)colors);
 
-        printf(
-            "Segment %d: start=%d, stop=%d, mode=%08X, speed=%d, options=%d\n",
-            n, start, stop, mode, speed, options);
+        // printf(
+        //     "Segment %d: start=%d, stop=%d, mode=%08X, speed=%d, options=%d\n",
+        //     n, start, stop, mode, speed, options);
         if (n < _active_segments_len)
             WS2812FX_addActiveSegment(n);
     }

@@ -157,6 +157,7 @@ static int save_user_data_area3_now(void)
 {
     save_flash_t save_data;
     int ret;
+    USER_DEBUG_PRINTF("%s %d\n", __FUNCTION__, __LINE__);
 
     save_data.header = HEADER_VALUE;
     save_data.ble_state = ble_state;
