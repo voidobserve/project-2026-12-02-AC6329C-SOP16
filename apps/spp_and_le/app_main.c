@@ -315,6 +315,7 @@ void task_timer_10ms_isr(void *priv)
     extern uint8_t poweron_anim_finished;
     extern void aws_pixels_dynamic_mode_change(u8 dir);
     extern void aws_pixels_static_mode_change(u8 dir);
+    /* 开机动画结束后重挂当前模式；不涉及 0x06（能量传输请求只跟总开关走） */
     if (poweron_anim_finished) {
         poweron_anim_finished = 0;
 
@@ -352,6 +353,6 @@ void my_main(void)
 
     // 10ms调用
     sys_s_hi_timer_add(NULL, main_while, 10);
-    // 100ms调用，自动超时保存数据
+    // 10ms调用：开机动画结束重挂当前模式、WS2812FX 刷新、超时保存数据
     sys_timer_add(NULL, task_timer_10ms_isr, 10);
 }

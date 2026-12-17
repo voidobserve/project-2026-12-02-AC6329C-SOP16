@@ -80,6 +80,7 @@ void set_effect_type(uint8_t t)
     isWS2812 = t;
 }
 
+/* 以下效果切换与初始化实现当前整段用 #if 0 关闭，保留备用 */
 #if 0
 // 随机扫描，尾部褪色：随机颜色流水(往返)，走过后留下渐暗颜色
 static void random_sweep_tail_fade(void)

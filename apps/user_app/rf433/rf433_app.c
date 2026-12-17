@@ -38,8 +38,8 @@ extern sys_cb_t sys_cb;
 extern void fb_rf433_key_value(u8 key_vv);
 extern void fb_pair_state(u8 key_vv);
 
-#define long_press 0x1
-#define hold_press 0x2
+#define long_press 0x1 // 长按：键值按位或 0x01
+#define hold_press 0x2 // 持续按：键值按位或 0x02
 
 volatile u8 enable_pair = 0;
 volatile u8 pair_index = 0;
@@ -126,6 +126,7 @@ void rf433_key_event_deal(struct sys_event *event)
     if (event->u.key.type != KEY_DRIVER_TYPE_RF433)
         return; // 只处理 433 按键事件
 
+    /* 配对窗口：命中配对键后写入当前槽，上报配对成功（0x05 0x12），再轮换槽位 */
     if (enable_pair) {
         if (key_value == RF_PAIR_KEY_VALUE) {
             if (pair_index == 1) {
@@ -140,7 +141,7 @@ void rf433_key_event_deal(struct sys_event *event)
                 return;
             }
             enable_pair = 0;                        /* 一个窗口只配一个遥控 */
-            pair_index = (pair_index == 1) ? 2 : 1; /* 下一次 0x11 写另一个槽 */
+            pair_index = (pair_index == 1) ? 2 : 1; /* 下一次进入配对（0x05 0x11）写另一个槽 */
         }
         return; // 对码时不响应其他按键
     }

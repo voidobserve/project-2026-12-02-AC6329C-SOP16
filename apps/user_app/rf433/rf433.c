@@ -59,7 +59,8 @@ static void timer50us_hook(void)
     static volatile uint32_t decode_timeout_count =
         0; // 解码超时计数，超时后当作抬手，期间当作仍在按下，用于一些干扰导致的错码打断长按，变相提高容错率
 
-    /* 检测配对窗口上升沿：0x05 0x11 重新进入窗口时，从第 1 帧重新计数 */
+    /* 检测配对窗口上升沿：灯控命令（0x05）的进入配对（0x11）子命令重新进入窗口时，
+       从第 1 帧重新计数 */
     if (enable_pair && !enable_pair_last) {
         pairing_success_count = 0;
         pairing_addr = 0xFFFFFFFF;
@@ -236,7 +237,7 @@ void rf433_gpio_init(void)
     gpio_set_pull_up(RF_PIN, 0);   // 不开上拉
 }
 
-/* 主控发 0x05 0x11 进入配对窗口时调用：计数与判据地址都从头开始 */
+/* 主控发灯控命令（0x05）的进入配对（0x11）子命令时调用：计数与判据地址都从头开始 */
 void rf433_pair_reset(void)
 {
     pairing_success_count = 0;

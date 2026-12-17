@@ -194,15 +194,14 @@ void aws_rgb_mode_update(uint8_t power_sw_flag);
 #define MID_SPEC_FULL_LEVEL 12 /* 固定：level 12~20 都满格（日志实测推荐值） */
 #endif
 
-/* 柱子按多少颗映射：
-   物理颗数暂时不确定（中间段实测 ≥30、可能 40），段长 USER_WS2812_SEGMENT_1_LEN 按最大值配，
-   保证每一颗灯都被写（写少了多出来的灯会保留上电随机色）；柱高只按这个值映射，
-   多出来的坑位一直黑着，不影响观感。物理确认后把它改成实际颗数即可。 */
-#define MID_SPEC_BAR_LEN 30
+/* 柱子按多少颗映射：与板级 USER_WS2812_SEGMENT_1_LEN 保持一致（当前 77）。
+   段长决定“写多少颗”，这里决定“柱高映射到多少颗”；两者一致时整条短灯都能涨柱。
+   改段1 颗数时同步改这里（板级宏与文档也要同步）。 */
+#define MID_SPEC_BAR_LEN 77
 /* 柱子至少这么高才画白色峰值点：太矮时一颗白点浮在顶上，低能量时整段看着发白 */
 #define MID_SPEC_PEAK_MIN_H 6
 
-extern u8 mid_music_level; /* 0~20 档，主控串口 0x0400 音乐能量换算后的档位 */
+extern u8 mid_music_level; /* 0~20 档，能量帧（0x04）换算后的档位 */
 extern u16 mid_music_idle_ms; /* 距上一帧能量信号的 10ms 计数 */
 extern u8 mid_spectrum_i;     /* 当前频谱款式 0~4 */
 extern uint16_t mid_dbg_adc;  /* 最近一帧原始能量，仅调试打印用 */
@@ -210,9 +209,9 @@ extern uint16_t mid_peak_adc; /* 自适应满格基准（MID_GAIN_ADAPTIVE=1 时
 
 void mid_music_feed(u8 level); /* 收到能量帧时调用，刷新档位并清空闲计数 */
 void mid_music_update(
-    u16 adc); /* 串口 0x04 能量原值 → 0~20 档 → feed（led_strip_voice.c） */
+    u16 adc); /* 能量帧（0x04）原始能量 → 0~20 档 → feed（led_strip_voice.c） */
 void mid_music_tick(void);          /* 10ms 节拍里累加空闲时间 */
-void mid_spectrum_style_next(void); /* 切下一款（串口 0x05 0x09） */
+void mid_spectrum_style_next(void); /* 切下一款（短灯换款命令 0x05 0x09） */
 u8 mid_spectrum_get_style(void);
 u16 mid_spectrum_effect(void);  /* 段1 的效果函数本体 */
 void mid_spectrum_attach(void); /* 把段1 挂成频谱（每次装配效果后调用） */

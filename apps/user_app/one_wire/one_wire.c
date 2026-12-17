@@ -1,5 +1,6 @@
 // 中道单线通讯
 //控制步进电机
+// 注意：主体整段用 #if 0 关闭（步进电机单线通讯未启用），当前不参与编译。
 #include "system/includes.h"
 #include "one_wire.h"
 #include "led_strand_effect.h"

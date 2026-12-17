@@ -1,16 +1,17 @@
-/****************************
-@led_strand_effect.c
-适用：
-产品ID: yxwh27s5
-品类：幻彩户外串灯-蓝牙
-协议：BLE
-负责幻彩灯串效果制作
-*****************************/
+/**
+ * @file    led_strand_effect.c
+ * @brief   MT2110 灯效业务层：情景/音乐/静态、开关、段装配、开机动画
+ * @depend  WS2812FX、ws2812fx_effect、uart_a（串口命令与上报）、save_flash
+ *
+ * 段1（短灯 77 颗）固定跑中间频谱，段2（长灯 84 颗）跑 14 档情景/音乐；
+ * 主控命令与帧格式见 uart_a.c 和 docs/reference/串口协议.md。
+ */
 #include "system/includes.h"
 #include "led_strand_effect.h"
 #include "WS2812FX.H"
 #include "ws2812fx_effect.h"
 #include "user_config.h"
+#include "uart_cmd.h"
 #include "Adafruit_NeoPixel.H"
 #include "tuya_ble_type.h"
 #include "asm/mcpwm.h"
@@ -38,7 +39,7 @@ void ls_set_colors2(uint8_t n, color_t *c);
 void soft_turn_off_lights(void);   //软关灯处理
 void soft_turn_on_the_light(void); //软开灯处理
 
-extern void fb_rf433_music_on_off(u8 on_off);
+extern void uart_energy_sync(void);
 
 fc_effect_t fc_effect; //幻彩灯串效果数据
 
@@ -116,9 +117,9 @@ void fc_data_init(void)
  * 上电固定灯点数：灯带长度由板级配置的物理灯数决定，不跟随VM里保存的值。
  *
  * 无线升级会保留VM区（lib_update_config.c: support_vm_data_keep = 1），
- * VM里的led_num/led_num_max是旧固件写的：短边28颗的固件存的是113(1+28+84)，
- * 升级到30颗的固件后仍按113初始化，WS2812FX/NeoPixel的numLEDs就比实际灯数小，
- * 末尾灯珠的写操作被库直接丢弃（现象：最长那路最后2颗不亮，USB整片下载后正常）。
+ * VM 里的 led_num/led_num_max 是旧固件写的：旧固件按 1+28+84=113 或 1+30+84=115 存，
+ * 升级到当前 1+77+84=162 后仍按旧值初始化，WS2812FX/NeoPixel 的 numLEDs 就比实际灯数小，
+ * 末尾灯珠的写操作被库直接丢弃（现象：最长那路最后几颗不亮，USB 整片下载后正常）。
  */
 void fc_led_num_fix(void)
 {
@@ -129,7 +130,11 @@ void fc_led_num_fix(void)
 #ifdef PC_SERIAL_DEBUG
 void pc_serial_debug_next_ws2812_mode(void *priv)
 {
-    uart_key_handle((uint8_t[]){0xEA, 0x02, 0x05, 0x07, 0xFF}, 5);
+    /* 调试合成帧：CRC 写成 0xFF（不合规），uart_key_handle() 不校验 CRC 才能走到；
+       正常协议帧不要照抄。 */
+    uart_key_handle((uint8_t[]){UART_FRAME_HEAD, 0x02, UART_CMD_LED_CONTROL,
+                                UART_LED_SUBCMD_LONG_MODE_NEXT, 0xFF},
+                    5);
 
     sys_timeout_add(NULL, pc_serial_debug_next_ws2812_mode, 5000);
 }
@@ -147,8 +152,10 @@ void pc_serial_debug_switch_ws2812_power(void *priv)
 void pc_serial_debug_poweron(void *priv)
 {
     // soft_turn_on_the_light();
-    // uart_key_handle((uint8_t[]) { 0xEA, 0x02, 0x05, 0x07, 0xFF }, 5);
-    // uart_key_handle((uint8_t[]) { 0xEA, 0x02, 0x05, 0x07, 0xFF }, 5);
+    // uart_key_handle((uint8_t[]) { UART_FRAME_HEAD, 0x02, UART_CMD_LED_CONTROL,
+    //                               UART_LED_SUBCMD_LONG_MODE_NEXT, 0xFF }, 5);
+    // uart_key_handle((uint8_t[]) { UART_FRAME_HEAD, 0x02, UART_CMD_LED_CONTROL,
+    //                               UART_LED_SUBCMD_LONG_MODE_NEXT, 0xFF }, 5);
 
     // sys_timeout_add(NULL, pc_serial_debug_next_ws2812_mode, 5000);
 
@@ -226,12 +233,9 @@ void soft_turn_on_the_light(void) //软开灯处理
 
     USER_DEBUG_PRINTF("soft_turn_on_the_light\n");
 
-    if (fc_effect.led_on_off_flag == DEVICE_ON ||
-        fc_effect.led1_on_off_flag == DEVICE_ON) {
-        if (fc_effect.Now_state == IS_light_music) {
-            fb_rf433_music_on_off(1);
-        }
-    }
+    /* 能量传输请求（0x06）只跟总开关走：总开机 → 06 01。
+       段1 在整机开机期间全程要能量帧，切情景/静态时不能再发 06 00。 */
+    uart_energy_sync();
 
     uart_update_current_white_light_power(user_ex_white_light_get_power());
     uart_update_current_white_light_level(
@@ -269,7 +273,8 @@ void soft_turn_off_lights(void) // 软关灯处理
     fc_effect.rgbw_on_off_flag = DEVICE_OFF;
     fc_effect.led_on_off_flag = DEVICE_OFF;  //幻彩灯开关
     fc_effect.led1_on_off_flag = DEVICE_OFF; //幻彩灯开关
-    fb_rf433_music_on_off(0);
+    /* 总关机 → 关闭能量传输（0x06 00）；中间切模式/分闸不会走到这里 */
+    uart_energy_sync();
 
     USER_DEBUG_PRINTF("rgbw on_off: %d -> %d\n",
                       fc_effect.last_rgbw_on_off_flag,
@@ -1438,7 +1443,6 @@ void music_mode_sub(void)
 
 void set_music_mode(u8 m)
 {
-    fb_rf433_music_on_off(1);
     fc_effect.music.m = m;
     fc_effect.Now_state = IS_light_music;
     set_fc_effect();
@@ -1996,11 +2000,8 @@ void aws_pixels_dynamic_mode_change(u8 dir)
         return;
     }
 
-    if (fc_effect.Now_state != IS_light_music) {
-        /* fc_effect.Now_state 等于 IS_light_music 时，
-        会发送music_on出去，所以在这里不需要发送music_on出去 */ 
-        fb_rf433_music_on_off(0);
-    }
+    /* 能量传输请求（0x06 01/00）只由总开机/总关机同步；切情景/音乐不能动 0x06，
+       否则段1 会因收不到能量帧而超时清黑。 */
     set_fc_effect();
     save_user_data_area3();
 }
@@ -2091,16 +2092,12 @@ void rf433_color_switch(void)
         fc_effect.led1_on_off_flag = DEVICE_OFF;
         fc_effect.last_led_on_off_flag = DEVICE_OFF;
         fc_effect.last_led1_on_off_flag = DEVICE_OFF;
-        fb_rf433_music_on_off(0);
     } else {
         fc_effect.led_on_off_flag = DEVICE_ON;
         fc_effect.led1_on_off_flag = DEVICE_ON;
         fc_effect.last_led_on_off_flag = DEVICE_ON;
         fc_effect.last_led1_on_off_flag = DEVICE_ON;
 
-        if (fc_effect.Now_state == IS_light_music) {
-            fb_rf433_music_on_off(1);
-        }
         aws_pixels_dynamic_mode_change(CHANGE_DIR_STAND);
         aws_pixels_static_mode_change(CHANGE_DIR_STAND);
     }
@@ -2491,7 +2488,7 @@ void music_effect(void)
     if (p2 == NULL)
         p2 = p;
 
-    /* 2110：段1（中间 30 颗）固定跑频谱，不再由音乐模式接管。
+    /* 2110：段1（中间 77 颗）固定跑频谱，不再由音乐模式接管。
        这里只装段2（两侧 84 颗），段1 由 set_fc_effect() 末尾的
        mid_spectrum_attach() 统一挂上，避免两处抢同一个段。 */
     // WS2812FX_start();
@@ -2511,7 +2508,7 @@ void music_effect(void)
 /************************************************** MT2110：中间段频谱 *****************************************************/
 
 /*
- * 把段1（中间 30 颗）挂成频谱效果。
+ * 把段1（中间 77 颗）挂成频谱效果。
  * 必须在每轮效果装配之后调用一次：情景的 14 档、音乐模式的 12 档都只负责段2，
  * 段1 统一由这里接管，这样"中间永远是频谱"这件事只有一处实现。
  *
@@ -2606,7 +2603,6 @@ void set_fc_effect(void)
         case IS_light_music:
             music_flag = 1;
             set_bright(100);
-            fb_rf433_music_on_off(1);
             /* code */
             music_effect();
             break;

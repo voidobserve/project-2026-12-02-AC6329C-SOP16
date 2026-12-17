@@ -1902,7 +1902,7 @@ uint16_t multi_dot_running(void)
 #endif /* multi_dot_running 死代码屏蔽结束 */
 
 /* 跑马前景色换色节拍：每隔多少帧切换一次前景色。
-   两段(中间28/两边84)都用公共帧计数器 counter_mode_call 推导前景色索引，
+   两段(中间77/两边84)都用公共帧计数器 counter_mode_call 推导前景色索引，
    与各自段长无关，保证中间与两边同步换色。 */
 #define DOT_RUNNING_COLOR_HOLD_FRAMES 15
 
@@ -3641,7 +3641,8 @@ uint16_t longmeteor_signle_blink(void)
 
     static uint8_t buff
         [USER_WS2812_SEGMENT_1_LEN *
-         4]; // 24个点，每个点4个字节，需要根据实际情况调整，大小=灯数量x（RGB：3 或者 RGBW：4）
+         4]; // 段1 颗数（USER_WS2812_SEGMENT_1_LEN）个点，每个点4个字节，
+             // 需要根据实际情况调整，大小=灯数量x（RGB：3 或者 RGBW：4）
 
     static uint8_t i = 0;
     uint32_t r1, g1, b1, w1;
@@ -3697,10 +3698,10 @@ uint16_t longmeteor_signle_blink(void)
     // 计算亮灭时机87
     static uint16_t flash_count = 0;
     flash_count++;
-    if (flash_count == 1) // 经过30次调用后，灭
+    if (flash_count == 1) // 第 1 次调用：灭
     {
         flash_flag = 0;
-    } else if (flash_count == 2) // 经过35次调用后，亮
+    } else if (flash_count == 2) // 第 2 次调用：亮
     {
         flash_flag = 1;
         flash_count = 0;
@@ -3724,7 +3725,8 @@ uint16_t f_longmeteor_signle_blink(void)
 
     static uint8_t buff
         [USER_WS2812_SEGMENT_2_LEN *
-         4]; // 24个点，每个点4个字节，需要根据实际情况调整，大小=灯数量x（RGB：3 或者 RGBW：4）
+         4]; // 段2 颗数（USER_WS2812_SEGMENT_2_LEN）个点，每个点4个字节，
+             // 需要根据实际情况调整，大小=灯数量x（RGB：3 或者 RGBW：4）
 
     static uint8_t i = 0;
     uint32_t r1, g1, b1, w1;
@@ -3783,10 +3785,10 @@ uint16_t f_longmeteor_signle_blink(void)
     // 计算亮灭时机
     static uint16_t flash_count = 0;
     flash_count++;
-    if (flash_count == 1) // 经过30次调用后，灭
+    if (flash_count == 1) // 第 1 次调用：灭
     {
         flash_flag_1 = 0;
-    } else if (flash_count == 2) // 经过35次调用后，亮
+    } else if (flash_count == 2) // 第 2 次调用：亮
     {
         flash_flag_1 = 1;
         flash_count = 0;
@@ -3806,21 +3808,22 @@ uint16_t f_longmeteor_signle_blink(void)
 }
 
 /* ============================================================================
- * MT2110（2110 产品线专用）：中间段（段1，30 颗）频谱，5 款可切
+ * MT2110（2110 产品线专用）：中间段（段1，77 颗）频谱，5 款可切
  *
  * 与 2100 的区别：2100 的"音乐模式"把段1、段2 一起挂频谱；2110 把中间段独立出来，
  * 段1 固定跑这里，段2 仍然跑情景的 14 档。因此必须是**段1 专用状态** mid_anim，
  * 不能复用本文件里的 m_fs / m_fs2（那两份是段2 音乐模式在用的）。
  *
- * 款式（mid_spectrum_i，上电默认 0，串口 0x05 0x09 切换）：
+ * 款式（mid_spectrum_i，上电默认 0；由灯控命令（0x05）的短灯频谱下一款（0x09）
+ * 子命令切换）：
  *   0  方案一 彩虹柱（黑底，带峰值光点）
  *   1  方案二 彩虹柱（深灰底）
  *   2  方案三 三段色 蓝/绿/红（黑底）
  *   3  方案四 三段色 · 对称生长（从中点向两端）
  *   4  方案五 多段频谱（一个总能量摊成 6 段，各段权重不同）
  *
- * 数据源：整机主控串口 0x0400 音乐能量帧 → led_strip_voice.c 换算成 0~20 档 →
- *         mid_music_feed()。超过 MID_MUSIC_TIMEOUT_MS 没有新帧，整段保持全黑。
+ * 数据源：主控能量帧（0x04，DATA 为 16 位大端原始能量）→ led_strip_voice.c 换算成
+ *         0~20 档 → mid_music_feed()。超过 MID_MUSIC_TIMEOUT_MS 没有新帧，整段保持全黑。
  *
  * 自动轮播：整机只有一个键，且主控不改，所以每 MID_SPEC_ROTATE_MS 到点一次，
  *           但只在频谱段已经全黑时才真正换款（换款会清柱高，亮着换会看到柱子归零）。
@@ -3920,14 +3923,14 @@ void mid_spectrum_style_next(void)
 #endif
 }
 
-/* 显示长度：物理颗数不确定时，段长按最大值配（保证每颗都被写），
-   柱子高度按已知的最小值映射（MID_SPEC_BAR_LEN），多出来的坑位只是黑着，不影响观感 */
+/* 显示长度：段1 现场确认 77 颗，与 MID_SPEC_BAR_LEN（77）一致，柱子按 77 颗映射；
+   若以后段长调大，多出来的坑位只是黑着，不影响观感 */
 static uint16_t mid_bar_len(void)
 {
     return (_seg_len < MID_SPEC_BAR_LEN) ? _seg_len : MID_SPEC_BAR_LEN;
 }
 
-/* 能量档(0~20) → 目标柱高（颗），沿用 2100 的 19 分档基准 */
+/* 能量档(0~20) → 目标柱高（颗），满格基准见 MID_SPEC_FULL_LEVEL */
 static u8 mid_spec_target(void)
 {
     u16 h;
@@ -3977,7 +3980,7 @@ static void mid_spec_peak(void)
 }
 
 /* 方案一 / 方案二：彩虹柱，bg 决定底色（黑底 / 深灰底）
-   注意：灰底只在"有柱子"时才铺。没有柱子还铺灰底，整段 30 颗会全亮，
+   注意：灰底只在"有柱子"时才铺。没有柱子还铺灰底，整段 77 颗会全亮，
    看起来像"音乐停了灯全亮"，而且播放时的柱高也看不出来。 */
 static void mid_spec_rainbow(u32 bg)
 {
@@ -4047,13 +4050,13 @@ static void mid_spec_multi_band(void)
     if (full == 0)
         return; /* 段比 6 颗还短，画不了多段 */
 
-    /* 段宽按比例分：前 rem 段各多 1 颗，长度改成 28/31 也不会在末尾留黑 */
+    /* 段宽按比例分：前 rem 段各多 1 颗，段长 77（非 6 的倍数）也不会在末尾留黑 */
     pos = 0;
     for (b = 0; b < MID_SPEC_BAND_NUM; b++) {
         blen = full + ((b < rem) ? 1 : 0);
 
         /* 先把总能量换成"这一段能到多高"，再按权重缩放。
-           直接 (level*w*blen)/(19*100) 会因量化把低档全部抹成 0。 */
+           直接 (level*w*blen)/(MID_SPEC_FULL_LEVEL*100) 会因量化把低档全部抹成 0。 */
         base = (u16)mid_music_level * blen / MID_SPEC_FULL_LEVEL;
         h = base * band_w[b] / 100;
         if (h > blen)
@@ -4068,15 +4071,15 @@ static void mid_spec_multi_band(void)
     }
 }
 
-/* 频谱调试打印：能量原值 + 映射档 + 当前动画状态，每 MID_DBG_PERIOD_MS 一行。
-   字段含义（方便贴日志分析）：
-     adc  主控 0x04 帧送来的原始能量（16 位）
+/* 频谱调试打印：能量原值 + 映射档 + 当前动画状态；当前打印语句被注释，需要时打开。
+   设计上每 MID_DBG_PERIOD_MS 打一行；字段含义（方便贴日志分析）：
+     adc  主控能量帧（0x04）送来的原始能量（16 位）
      lvl  换算后的 0~20 档
      st   当前款式 0~4
      tgt  本帧目标柱高（颗）
      pos  当前柱高（颗）  top 峰值点位置  stp 彩虹相位
      idle 距上一帧能量信号的 ms（>=500 即全黑）
-     rot  距上次换款的秒数（自动轮到 30 就换） */
+     rot  距上次换款的秒数（计时到 30s 后等频谱段全黑才换） */
 #if USER_DEBUG_LOG_ENABLE
 static void mid_dbg_dump(uint8_t target)
 {
@@ -4090,7 +4093,8 @@ static void mid_dbg_dump(uint8_t target)
     ms = 0;
 
     /* 顺带体检整条缓冲：n = 非黑像素数，hi = 最靠后的非黑像素。
-       hi<=30 -> 残留还在中间段（清了没送出去）；hi>=31 -> 残留其实在两侧 */
+       段1 占 1..77、段2 从 78 起：hi<=77 -> 残留还在段1（清了没送出去）；
+       hi>=78 -> 残留其实在段2（两侧） */
     px = Adafruit_NeoPixel_getPixels();
     for (i = 0; i < fc_effect.led_num; i++) {
         if (px[i * 3] | px[i * 3 + 1] | px[i * 3 + 2]) {
@@ -4108,7 +4112,7 @@ static void mid_dbg_dump(uint8_t target)
 }
 #endif
 
-/* 段1 的效果函数：没有能量信号时整段全黑 */
+/* 段1 的效果函数：没有能量信号超过 MID_MUSIC_TIMEOUT_MS（500ms）时整段全黑 */
 u16 mid_spectrum_effect(void)
 {
     u8 target;

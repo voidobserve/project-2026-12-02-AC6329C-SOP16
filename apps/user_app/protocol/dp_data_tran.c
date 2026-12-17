@@ -4,6 +4,10 @@
 品类：幻彩户外串灯-蓝牙
 协议：BLE
 DP协议转置，提取DP点有效数据
+
+注意：本文件是 BLE FFF1 旧协议入口（涂鸦 DP 数据格式），不是主控 UART 串口协议；
+      经 ble_trans.c 的 FFF1 写回调调用 parse_zd_data() / parse_led_strip_data() 可达；
+      实机未验证 ⚠️。
 */
 #include "cpu.h"
 #include "led_strip_sys.h"
@@ -222,7 +226,8 @@ unsigned short dp_extract_data_handle(unsigned char *buff)
 
 u8 Ble_Addr[6];
 extern void trans_uart_rx_to_ble(u8 *packet, u32 size);
-/* 解析中道数据，主要是静态模式，和动态效果的“基本”效果 */
+/* 解析中道数据，主要是静态模式，和动态效果的“基本”效果
+   BLE FFF1 旧协议入口，不是主控 UART 串口协议；经 ble_trans.c 可达；实机未验证 ⚠️ */
 void parse_zd_data(unsigned char *LedCommand)
 {
     uint8_t Send_buffer[50]; //发送缓存
@@ -743,7 +748,8 @@ void respond_led_strip_dp_query(void)
     u8 buf[] = {DPID_WORK_MODE, 4, 0, 1, 1}; //涂抹模式
 }
 
-/* APP数据解析入口函数 */
+/* APP数据解析入口函数
+   BLE FFF1 旧协议入口，不是主控 UART 串口协议；经 ble_trans.c 可达；实机未验证 ⚠️ */
 void parse_led_strip_data(u8 *pBuf, u8 len)
 {
     // 重复解析协议此时，避免卡死
