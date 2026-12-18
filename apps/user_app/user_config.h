@@ -31,18 +31,27 @@
 #define USER_RF433_FORCE_REPAIR_ON_BOOT 0
 
 /* ============================================================
- * 升级后的默认值迁移
+ * 升级默认覆盖与 433 配对码存储
  *
- * 版本号单独占一个 VM key：它管"内容要不要更新"，
- * 和 save_flash.h 的 HEADER_VALUE（管"结构能不能读"）是两件事。
- * 动 HEADER_VALUE 会把遥控配对码一起清掉，别混用。
+ * USER_CFG_PRODUCT_ID / USER_CFG_SCHEMA_VER / USER_CFG_BUILD_STAMP：
+ *   一起写入独立 VM key CFG_USER_CFG_STAMP；任意一项与当前固件不一致，
+ *   就按产品默认值覆盖（蓝牙名、灯数/默认模式、开关等）。
+ *   构建戳自动取编译日期时间，每个发布包唯一，不需要手工改版本号。
  *
- * USER_CFG_VER：高字节=产品代次，低字节=同代修订
+ * 433 配对码独立存放在 CFG_USER_CFG_PAIR，升级默认覆盖不写它；
+ * 旧仓库布局的配对码由 save_flash.c 一次性迁移到新区域。
+ *
+ * 旧 USER_CFG_VER/CFG_USER_CFG_VER(key 48) 已退役；旧 key 3 旧布局
+ * 只用于一次性读取配对码，新状态写回 key 3 的新布局。
  * ============================================================ */
-#define USER_CFG_VER 0x0201
-#define CFG_USER_CFG_VER                                                       \
-    48 /* 用户自定义区 1~49；注意 48 在 user_cfg_id.h 里已分配给
-                                           VM_VIR_ALM_TIME（虚拟 RTC，当前未启用）；启用虚拟 RTC 前需换号 */
-#define USER_CFG_BT_NAME "MT2110" /* 升级后写进 VM，下次上电生效 */
+#define USER_CFG_PRODUCT_ID 0x2110
+#define USER_CFG_SCHEMA_VER 0x0300
+#define USER_CFG_BUILD_STAMP                                                       \
+    (__DATE__ " " __TIME__) /* 每次构建由 bd19 Makefile 强制重编 save_flash.c 刷新 */
+#define USER_CFG_BUILD_STAMP_LEN 24
+#define CFG_USER_CFG_STAMP 44 /* 用户自定义区 1~49；44/45 未被 user_cfg_id.h 占用 */
+#define CFG_USER_CFG_PAIR 45
+#define USER_CFG_BT_NAME "MT2110" /* 升级后首启写 VM 并更新运行时名 */
+#define USER_CFG_BT_NAME_STORE_LEN 32 /* CFG_BT_NAME 存储长度，对齐 LOCAL_NAME_LEN */
 
 #endif /* __USER_CONFIG_H__ */

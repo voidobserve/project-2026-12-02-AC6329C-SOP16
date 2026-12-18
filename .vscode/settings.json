@@ -27,6 +27,8 @@
     },
     // clang-format配置
     "C_Cpp.formatting": "clangFormat",
+    // Markdown 本地链接校验（VS Code + Obsidian 双工具兼容）
+    "markdown.validate.enabled": true,
     "taskManager.favorites": [
         "project-2026-12-02-AC6329C-SOP16/Workspace/ac632n_spp_and_le"
     ], // 使用 clang-format 进行格式化

@@ -597,6 +597,16 @@ $(OUT_ELF): $(OBJS)
 endif
 
 
+# 自动构建戳：每次构建强制重编 save_flash.c，刷新 USER_CFG_BUILD_STAMP
+# （否则增量构建时该 .o 不重编，新发布包会沿用旧构建戳，升级不触发默认覆盖）
+.PHONY: user_cfg_build_stamp_force
+user_cfg_build_stamp_force:
+$(BUILD_DIR)/apps/user_app/save_flash/save_flash.c.o: $(ROOT_PREFIX)/apps/user_app/save_flash/save_flash.c user_cfg_build_stamp_force
+	$(info +CC $<)
+	$(QUITE) $(MKDIR) $(@D)
+	$(QUITE) $(CC) $(CFLAGS) $(DEFINES) $(INCLUDES) -MM -MT $@ $< -o $(@:.o=.d)
+	$(QUITE) $(CC) $(CFLAGS) $(DEFINES) $(INCLUDES) -c $< -o $@
+
 $(BUILD_DIR)/%.c.o : $(ROOT_PREFIX)/%.c
 	$(info +CC $<)
 	$(QUITE) $(MKDIR) $(@D)
