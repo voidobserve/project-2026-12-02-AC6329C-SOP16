@@ -3,7 +3,8 @@
  * @brief   MT2110 灯效业务层：情景/音乐/静态、开关、段装配、开机动画
  * @depend  WS2812FX、ws2812fx_effect、uart_a（串口命令与上报）、save_flash
  *
- * 段1（短灯 77 颗）固定跑中间频谱，段2（长灯 84 颗）跑 14 档情景/音乐；
+ * 段1（短灯 80 颗，10 列拱形蛇形绕线）默认跑客户 HTML 频谱（可用宏回退旧频谱），
+ * 段2（长灯 84 颗）跑 14 档情景/音乐；
  * 主控命令与帧格式见 uart_a.c 和 docs/reference/串口协议.md。
  */
 #include "system/includes.h"
@@ -116,7 +117,7 @@ void fc_data_init(void)
  *
  * 无线升级会保留VM区（lib_update_config.c: support_vm_data_keep = 1），
  * VM 里的 led_num/led_num_max 是旧固件写的：旧固件按 1+28+84=113 或 1+30+84=115 存，
- * 升级到当前 1+77+84=162 后仍按旧值初始化，WS2812FX/NeoPixel 的 numLEDs 就比实际灯数小，
+ * 升级到当前 1+80+84=165 后仍按旧值初始化，WS2812FX/NeoPixel 的 numLEDs 就比实际灯数小，
  * 末尾灯珠的写操作被库直接丢弃（现象：最长那路最后几颗不亮，USB 整片下载后正常）。
  */
 void fc_led_num_fix(void)
@@ -2379,9 +2380,9 @@ void music_effect(void)
     if (p2 == NULL)
         p2 = p;
 
-    /* 2110：段1（中间 77 颗）固定跑频谱，不再由音乐模式接管。
+    /* 2110：段1（中间 80 颗）由段1专用效果（默认客户 HTML 频谱，可回退旧频谱）接管，不再由音乐模式接管。
        这里只装段2（两侧 84 颗），段1 由 set_fc_effect() 末尾的
-       mid_spectrum_attach() 统一挂上，避免两处抢同一个段。 */
+        mid_spectrum_attach() 统一挂上，避免两处抢同一个段。 */
     // WS2812FX_start();
 
     WS2812FX_setSegment_colorOptions(
@@ -2396,27 +2397,193 @@ void music_effect(void)
     WS2812FX_trigger();
 }
 
-/************************************************** MT2110：中间段频谱 *****************************************************/
+/************************************************** 段1 客户 HTML 频谱动画（80 颗蛇形灯板） *****************************************************/
+#if USER_SEG1_HTML_SPECTRUM_ENABLE
+#if USER_WS2812_SEGMENT_1_LEN < 80
+#error "USER_SEG1_HTML_SPECTRUM_ENABLE requires USER_WS2812_SEGMENT_1_LEN >= 80"
+#endif
+/*
+ * 2026-12-18 实测确认：段1 是 10 列拱形、共 80 颗；灯珠按蛇形折叠绕线：
+ *   第0列（左）从最底往上 0..3；第1列从上往下 4..10；第2列从下往上 11..18；……
+ * 客户 HTML 模拟器默认视角：10 列高度 4/7/8/10/11/11/10/8/7/4，底部对齐；正向柱、
+ * 经典三段绿-黄-红、gain 1.0、speed 5、峰值白点开、自动换色开（经典配色不随换色变）。
+ * 音频是 HTML 内置 120 BPM 合成节拍（audioT 按 speed 5 的 1.2 倍速推进），不是 0x04 能量帧。
+ *
+ * 移植说明：10ms 一帧（100fps）；HTML 的平滑/峰值系数原按 60fps 每帧，这里换算为 10ms 等效值；
+ * 音高/节拍相位、目标电平公式、颜色阈值、峰值条件、未点亮底色均按 HTML 原逻辑用整数/查表实现。
+ * 颜色取 HTML 原 RGB，仍受本机亮度上限、输出门控与白光覆盖影响。
+ */
+#define SEG1_HTML_COL_NUM 10
+#define SEG1_HTML_FRAME_MS 10
+
+static const u8 seg1_html_col_h[SEG1_HTML_COL_NUM] = {4, 7, 8, 10, 11, 11, 10, 8, 7, 4};
+static const u8 seg1_html_col_base[SEG1_HTML_COL_NUM] = {0, 4, 11, 19, 29, 40, 51, 61, 69, 76};
+/* 与 HTML 同序：i=0..9 的 |i-4.5|/4.5（Q10） */
+static const u16 seg1_html_d_q10[SEG1_HTML_COL_NUM] = {
+    1024, 796, 569, 341, 114, 114, 341, 569, 796, 1024};
+/* HTML kick = exp(-(beatPhase-0.12)*6) 在 beatPhase 0.12..1 的 32 点 Q10 查表 */
+static const u16 seg1_html_kick_q10[32] = {
+    1024, 864, 728, 614, 518, 437, 369, 311, 262, 221, 186, 157, 133, 112, 94, 80,
+    67, 57, 48, 40, 34, 29, 24, 20, 17, 14, 12, 10, 9, 7, 6, 5};
+
+static u16 seg1_html_level_q10[SEG1_HTML_COL_NUM];
+static u16 seg1_html_peak_q10[SEG1_HTML_COL_NUM];
+static u16 seg1_html_beat_phase;
+static u16 seg1_html_bass_phase;
+static u16 seg1_html_swell_phase;
+
+/* 逻辑位置（col 列，bottom_row=0 最底）→ 段1 内物理索引 0..79（蛇形绕线） */
+static u16 seg1_html_phys_index(u8 col, u8 bottom_row)
+{
+    u8 h = seg1_html_col_h[col];
+
+    if (col & 1) {
+        return (u16)(seg1_html_col_base[col] + (h - 1 - bottom_row));
+    }
+    return (u16)(seg1_html_col_base[col] + bottom_row);
+}
+
+/* HTML 默认配色：经典三段 绿(pos<0.34)-黄(pos<0.67)-红 */
+static u32 seg1_html_classic_color(u8 bottom_row, u8 cnt)
+{
+    if (cnt > 1) {
+        if ((u16)bottom_row * 100 < (u16)34 * (cnt - 1)) {
+            return 0x28E65A; /* [40,230,90] */
+        }
+        if ((u16)bottom_row * 100 < (u16)67 * (cnt - 1)) {
+            return 0xFFD228; /* [255,210,40] */
+        }
+    }
+    return 0xFF3C32; /* [255,60,50] */
+}
+
+static u32 seg1_html_pixel_color(u8 row, u8 cnt, u16 lit, u16 pk)
+{
+    if (row < lit) {
+        return seg1_html_classic_color(row, cnt);
+    }
+    if (row == pk && pk > 0) {
+        return 0xFFFFFF; /* 峰值白点 */
+    }
+    return 0x12281A; /* [18,40,26] HTML 未点亮底色 */
+}
+
+/* 客户 HTML updateAudio() 的默认参数（speed=5、gain=1.0）整数移植 */
+static void seg1_html_update_audio(void)
+{
+    u16 kick_q10;
+    u8 i;
+
+    seg1_html_beat_phase = (u16)(seg1_html_beat_phase + 1573);
+    seg1_html_bass_phase = (u16)(seg1_html_bass_phase + 213);
+    seg1_html_swell_phase = (u16)(seg1_html_swell_phase + 393);
+
+    if (seg1_html_beat_phase < 7864) {
+        kick_q10 = 1024;
+    } else {
+        u32 idx = ((u32)(seg1_html_beat_phase - 7864) * 31) / (65536u - 7864u);
+        if (idx > 31)
+            idx = 31;
+        kick_q10 = seg1_html_kick_q10[idx];
+    }
+
+    for (i = 0; i < SEG1_HTML_COL_NUM; i++) {
+        u8 sb = Adafruit_NeoPixel_sine8(
+            (u8)((u16)(seg1_html_bass_phase + (u16)(i * 5215)) >> 8));
+        u8 ss = Adafruit_NeoPixel_sine8(
+            (u8)((u16)(seg1_html_swell_phase + (u16)(i * 10430)) >> 8));
+        u16 abs_sin = (sb >= 128) ? (u16)(sb - 128) : (u16)(128 - sb);
+        u16 bass = (u16)(358 + ((abs_sin * 256 + 64) >> 7));
+        u16 swell = (u16)((ss * 154 + 127) / 255);
+        u16 d = seg1_html_d_q10[i];
+        u32 kick_part = (u32)((kick_q10 * 717) >> 10) * (1024u - d / 2) >> 10;
+        u32 sum = (u32)bass + swell + kick_part;
+        u32 factor = 1024u - (((u32)d * 358) >> 10);
+        u32 target = (sum * factor) >> 10;
+        u16 old = seg1_html_level_q10[i];
+        u32 next;
+
+        if (target > 1024)
+            target = 1024;
+        if (target > old)
+            next = ((u32)old * (1024u - 527u) + target * 527u + 512u) >> 10;
+        else
+            next = ((u32)old * (1024u - 115u) + target * 115u + 512u) >> 10;
+        if (next > 1024)
+            next = 1024;
+        seg1_html_level_q10[i] = (u16)next;
+
+        if (next > seg1_html_peak_q10[i]) {
+            seg1_html_peak_q10[i] = (u16)next;
+        } else {
+            u16 p = seg1_html_peak_q10[i] > 9
+                        ? (u16)(seg1_html_peak_q10[i] - 9)
+                        : 0;
+            if (p < next)
+                p = (u16)next;
+            seg1_html_peak_q10[i] = p;
+        }
+    }
+}
+
+static void seg1_html_draw(void)
+{
+    u8 col;
+
+    for (col = 0; col < SEG1_HTML_COL_NUM; col++) {
+        u8 cnt = seg1_html_col_h[col];
+        u16 lit = (u16)(((u32)seg1_html_level_q10[col] * cnt + 512) >> 10);
+        u16 pk = (u16)(((u32)seg1_html_peak_q10[col] * cnt + 512) >> 10);
+        u8 row;
+
+        if (lit > cnt)
+            lit = cnt;
+        if (pk > cnt)
+            pk = cnt;
+        for (row = 0; row < cnt; row++) {
+            u16 phys = seg1_html_phys_index(col, row);
+            Adafruit_NeoPixel_setPixelColor(
+                (uint16_t)(USER_SEGMENT1_START + phys),
+                seg1_html_pixel_color(row, cnt, lit, pk));
+        }
+    }
+}
+
+static u16 seg1_html_effect(void)
+{
+    seg1_html_update_audio();
+    seg1_html_draw();
+    return SEG1_HTML_FRAME_MS;
+}
+#endif /* USER_SEG1_HTML_SPECTRUM_ENABLE */
+
+/************************************************** MT2110：中间段（段1）效果挂载 *****************************************************/
 
 /*
- * 把段1（中间 77 颗）挂成频谱效果。
+ * 把段1（中间 80 颗）挂成当前效果：默认客户 HTML 频谱；关闭 USER_SEG1_HTML_SPECTRUM_ENABLE
+ * 时回退旧 5 款频谱（mid_spectrum_effect）。
  * 必须在每轮效果装配之后调用一次：情景的 14 档、音乐模式的 12 档都只负责段2，
- * 段1 统一由这里接管，这样"中间永远是频谱"这件事只有一处实现。
+ * 段1 统一由这里接管，这样“中间永远由段1专用效果控制”只有一处实现。
  *
  * 先 removeActiveSegment 再 setSegment：段1 万一还被别的效果占着（例如开机动画、
  * 或者调速度那条直接调 ls_scene_effect() 的路径），先失活才能干净地换过来。
- * 注意频谱自己的柱高/颜色状态在 ws2812fx_effect.c 的 mid_anim 里，不挂在 _seg_rt 上，
- * 所以切情景时柱高是**连续**的，不会从 0 重新长。
  */
 void mid_spectrum_attach(void)
 {
     WS2812FX_removeActiveSegment(USER_SEGMENT1_INDEX);
 
+#if USER_SEG1_HTML_SPECTRUM_ENABLE
+    WS2812FX_setSegment_colorOptions(
+        USER_SEGMENT1_INDEX, user_led_segments[USER_SEGMENT1_INDEX].start,
+        user_led_segments[USER_SEGMENT1_INDEX].end, &seg1_html_effect, 0,
+        SEG1_HTML_FRAME_MS, SIZE_MEDIUM);
+#else
     WS2812FX_setSegment_colorOptions(
         USER_SEGMENT1_INDEX, user_led_segments[USER_SEGMENT1_INDEX].start,
         user_led_segments[USER_SEGMENT1_INDEX].end, &mid_spectrum_effect, 0,
         10, // 10ms 一帧，跟能量帧同节拍
         SIZE_MEDIUM);
+#endif
 
 #if USER_DEBUG_LOG_ENABLE
     // USER_DEBUG_PRINTF("ATTACH seg1=%u..%u(len%u) seg2=%u..%u(len%u) total=%u\n",
@@ -2439,7 +2606,7 @@ void mid_spectrum_attach(void)
  * 上电自动运行的单灯索引测试：不经过 WS2812FX_service()，直接写像素缓冲并 show，
  * 因此不受主控开机命令/情景/音乐/开机动画影响；整灯只有 1 颗测试灯被点亮。
  * 索引 0 → 最后 → 0 往返；端点白，上行为绿，下行为蓝；每步 USER_SEG1_ORDER_TEST_STEP_MS。
- * 默认候选 LEN=80（HTML 10 列合计）；若实际段1=77，索引 77~79 在灯带末端被丢弃、不会亮。
+ * 扫描范围按板级生产段1长度（当前 80 颗）。
  */
 static u16 seg1_order_test_idx;
 static u8 seg1_order_test_rev;
@@ -2447,7 +2614,7 @@ static unsigned long seg1_order_test_last_ms;
 
 static void seg1_order_test_advance(void)
 {
-    u16 last = (u16)(USER_SEG1_ORDER_TEST_LEN - 1);
+    u16 last = (u16)(USER_WS2812_SEGMENT_1_LEN - 1);
 
     if (last == 0) {
         seg1_order_test_idx = 0;
@@ -2477,7 +2644,7 @@ static void seg1_order_test_log(void)
 #if USER_DEBUG_LOG_ENABLE
     USER_DEBUG_PRINTF("SEG1 order idx=%u/%u led=%u dir=%s\n",
                       (unsigned)seg1_order_test_idx,
-                      (unsigned)(USER_SEG1_ORDER_TEST_LEN - 1),
+                      (unsigned)(USER_WS2812_SEGMENT_1_LEN - 1),
                       (unsigned)(USER_SEGMENT1_START + seg1_order_test_idx),
                       seg1_order_test_rev ? "down" : "up");
 #endif
@@ -2485,7 +2652,7 @@ static void seg1_order_test_log(void)
 
 static void seg1_order_test_output(void)
 {
-    u16 last = (u16)(USER_SEG1_ORDER_TEST_LEN - 1);
+    u16 last = (u16)(USER_WS2812_SEGMENT_1_LEN - 1);
     u32 color;
 
     /* 诊断模式最高优先级：主控命令或 VM 残留状态不能把别的灯点亮 */
@@ -2523,10 +2690,10 @@ void seg1_order_test_begin(void)
 
     USER_DEBUG_PRINTF("SEG1 order test: count=%u first_led=%u last_led=%u "
                       "step=%ums\n",
-                      (unsigned)USER_SEG1_ORDER_TEST_LEN,
+                      (unsigned)USER_WS2812_SEGMENT_1_LEN,
                       (unsigned)USER_SEGMENT1_START,
                       (unsigned)(USER_SEGMENT1_START +
-                                 USER_SEG1_ORDER_TEST_LEN - 1),
+                                 USER_WS2812_SEGMENT_1_LEN - 1),
                       (unsigned)USER_SEG1_ORDER_TEST_STEP_MS);
     seg1_order_test_log();
     seg1_order_test_output();

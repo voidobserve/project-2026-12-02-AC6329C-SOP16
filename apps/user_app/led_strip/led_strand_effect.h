@@ -182,10 +182,10 @@ void aws_rgb_mode_update(uint8_t power_sw_flag);
 #define MID_SPEC_FULL_LEVEL 12 /* 固定：level 12~20 都满格（日志实测推荐值） */
 #endif
 
-/* 柱子按多少颗映射：与板级 USER_WS2812_SEGMENT_1_LEN 保持一致（当前 77）。
+/* 柱子按多少颗映射：与板级 USER_WS2812_SEGMENT_1_LEN 保持一致（当前 80，旧备用频谱用）。
    段长决定“写多少颗”，这里决定“柱高映射到多少颗”；两者一致时整条短灯都能涨柱。
    改段1 颗数时同步改这里（板级宏与文档也要同步）。 */
-#define MID_SPEC_BAR_LEN 77
+#define MID_SPEC_BAR_LEN 80
 /* 柱子至少这么高才画白色峰值点：太矮时一颗白点浮在顶上，低能量时整段看着发白 */
 #define MID_SPEC_PEAK_MIN_H 6
 
