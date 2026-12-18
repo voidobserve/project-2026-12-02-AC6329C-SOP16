@@ -8,10 +8,14 @@
  * ============================================================================ */
 
 // 基础函数
+#if 0
 int mic_adc_init(void);
 u16 check_mic_adc(void);
+#endif
 u8 get_sound_result(void);
+#if 0
 u8 get_meteor_result(void);
+#endif
 u8 sound_handle(void);
 
 // 新增高级频谱算法接口函数

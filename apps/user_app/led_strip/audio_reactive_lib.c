@@ -1,3 +1,5 @@
+/* 备用音频反应算法库：USE_AUDIO_REACTIVE_LIB=0，当前工程未调用；保留备用，勿直接启用 */
+#if 0
 #include "app_config.h"
 #include "includes.h"
 #include "audio_reactive_lib.h"
@@ -390,3 +392,4 @@ int ar_process_batch(u16 *input_buffer, u8 *output_buffer, int count)
     }
     return count;
 }
+#endif

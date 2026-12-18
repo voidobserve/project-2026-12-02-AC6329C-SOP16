@@ -5,7 +5,6 @@
 #include "WS2812FX.H"
 
 #include "one_wire.h"
-#define MAX_SMEAR_LED_NUM 48 //最多48个灯/48段
 
 /************************************************** 白光灯覆盖WS2812灯带 *****************************************************/
 #define WHITE_LIGHT_EX_ENABLE 1
@@ -23,14 +22,6 @@ typedef enum
     IS_smear_adjust = 59 //涂抹功能
 
 } Now_state_e;
-
-//涂抹工具
-typedef enum
-{
-    IS_drum = 1,  //油桶
-    IS_pen = 2,   //画笔
-    IS_eraser = 3 //橡皮檫
-} smear_tool_e;
 
 //方向
 typedef enum
@@ -153,9 +144,6 @@ typedef struct
 #pragma pack()
 
 extern fc_effect_t fc_effect;
-
-void effect_smear_adjust_updata(smear_tool_e tool, hsv_t *colour,
-                                unsigned short *led_place);
 
 void set_fc_effect(void);
 

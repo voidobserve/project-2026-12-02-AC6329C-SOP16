@@ -13,21 +13,9 @@
 #include "btstack/le/att.h"
 #include "save_flash.h"
 
-// 读取键值有效时间
-u8 rf433_valid_t;
-
-void rf433_valid_cnt(void)
-{
-    if (rf433_valid_t < 80) //80ms
-    {
-        rf433_valid_t += 10;
-    }
-}
-
 // extern u16 T0;
 // extern u16 T1;
 extern u8 rf_key_val;
-static u8 stepmotpor_speed_cnt = 0;
 extern u8 Ble_Addr[6]; //蓝牙地址
 
 u32 RF433_CODE = 0xFFFFFFFE;

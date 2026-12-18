@@ -39,7 +39,6 @@
 
 #define UART_DEV_TEST_MULTI_BYTE                                               \
     1 //uart_dev.c 读写多个字节api / 读写1个字节api 选择
-#define UART_DEV_FLOW_CTRL 0
 
 #define UART_CBUF_SIZE 0x100 // UART缓冲区大小
 #define UART_FRAM_SIZE                                                         \
@@ -181,7 +180,6 @@ u8 _rx_len = 0;                      // UART接收数据长度
 u16 music_adc = 0;                   // 最近一帧能量帧（0x04）的原始能量值
 u8 rgbw_ctrl_f = 0;                  // RGBW控制标志
 u8 color_ctrl_f = 0;                 // 颜色控制标志
-u8 rgbw_anxia_f = 0;                 // RGBW按下标志
 
 /* ============================================================================
  * 函数声明

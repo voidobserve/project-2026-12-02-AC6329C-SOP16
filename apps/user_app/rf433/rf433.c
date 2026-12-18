@@ -249,13 +249,6 @@ u8 rf_key_get_value(void)
     return rf_key_val;
 }
 
-u8 rf_key_get(void)
-{
-    u8 key_val = NO_KEY;
-    key_val = rf_key_val;
-    return key_val;
-}
-
 struct key_driver_para rf_scan_para = {
     .scan_time = 20,        //按键扫描频率, 单位: ms
     .last_key = NO_KEY,     //上一次get_value按键值, 初始化为NO_KEY;

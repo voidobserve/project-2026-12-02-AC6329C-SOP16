@@ -1,3 +1,5 @@
+/* 备用灯带属性/工具模块：当前构建无调用（仅供未编译的 paint_tool 备用）；保留备用，勿直接启用 */
+#if 0
 
 #include "stdio.h"
 #include "led_strip_sys.h"
@@ -85,3 +87,4 @@ void m_hsv_to_rgb(u8 *R, u8 *G, u8 *B, int h, int s, int v)
     *B = b;
     *R = r;
 }
+#endif

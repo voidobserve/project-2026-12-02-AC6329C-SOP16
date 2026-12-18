@@ -119,7 +119,6 @@ typedef struct
 } dp_draw_tool_t;             //DPID_DRAW_TOOL 涂抹功能
 
 extern dp_data_header_t dp_data_header; //涂鸦DP数据头
-extern dp_switch_led_t dp_switch_led;   //DPID_SWITCH_LED开关
 extern dp_work_mode_t dp_work_mode;     //DPID_WORK_MODE工作模式
 extern dp_countdown_t dp_countdown;     //DPID_COUNTDOWN倒计时
 extern dp_music_data_t dp_music_data;   //DPID_MUSIC_DATA音乐灯

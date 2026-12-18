@@ -14,8 +14,10 @@
 #define SPECTRUM_DEBUG_OUTPUT  0 // 1=启用调试输出, 0=关闭调试输出
 
 u8 sound_trg;
+#if 0
+// 旧流星触发接口：当前无写入点、无调用，保留备用
 u8 meteor_trg;
-u32 adc_sum = 0, adc_sum_n = 0;
+#endif
 
 /* ============================================================================
  * 新音乐频谱算法变量定义
@@ -92,6 +94,8 @@ static const u16 advanced_music_voice[24] = {
 
 /*********************************mic脚IO口初始化***************************************************************/
 
+/* 本地 ADC 麦克风路径：当前声控由 UART 能量帧驱动，本路径无调用，保留备用 */
+#if 0
 int mic_adc_init(void)
 {
     adc_add_sample_ch(AD_CH_PA8); //注意：初始化AD_KEY之前，先初始化ADC
@@ -106,6 +110,7 @@ u16 check_mic_adc(void)
 {
     return adc_get_value(AD_CH_PA8);
 }
+#endif
 
 // 获取声控结果
 // 触发条件：（（当前声音大小 - 平均值）* 100 ）/ 平均值 > 灵敏度（0~100）
@@ -120,6 +125,7 @@ u8 get_sound_result(void)
     return p_trg;
 }
 
+#if 0
 u8 get_meteor_result(void)
 {
     u8 p_metemor_trg;
@@ -128,10 +134,10 @@ u8 get_meteor_result(void)
     meteor_trg = 0;
     return p_metemor_trg;
 }
+#endif
 
 void set_music_fs_trg(u8 p);
 extern u16 get_music_adc(void);
-extern uint16_t trg_en;
 extern u8 music_flag;
 
 /* ============================================================================

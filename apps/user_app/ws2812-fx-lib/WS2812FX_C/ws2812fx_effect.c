@@ -25,6 +25,8 @@ static void seg_set_pixel_rgbw(uint16_t off, uint8_t r, uint8_t g, uint8_t b,
         WS2812FX_setPixelColor_rgbw(_seg->start + off, r, g, b, w);
 }
 
+/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+#if 0
 void clean_step(void)
 {
 
@@ -130,6 +132,7 @@ uint16_t unbind_effect(void)
 
     return (500);
 }
+#endif
 
 //**************************************************************************************************
 
@@ -203,6 +206,8 @@ uint16_t WS2812FX_mode_multi_back_same(void)
 在每一个LED颜色随机。并且淡出，淡入
 Cycle a rainbow on each LED
  */
+/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+#if 0
 uint16_t WS2812FX_mode_fade_each_led(void)
 {
     if (_seg_rt->counter_mode_step == 0) {
@@ -216,12 +221,15 @@ uint16_t WS2812FX_mode_fade_each_led(void)
     _seg_rt->counter_mode_step++;
     return (_seg->speed / 8);
 }
+#endif
 
 // 功能：颜色块跳变效果，多个颜色块组成背景,以块为单位步进做流水,
 // _seg->c_n:有效颜色数量
 // SIZE_OPTION：决定颜色块大小
 // IS_REVERSE:0 反向流水 ；1正向流水，WS2812FX_setOptions(REVERSE)来设置
 
+/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+#if 0
 uint16_t WS2812FX_mode_single_block_scan(void)
 {
     uint8_t size = fc_effect.dream_scene.seg_size;
@@ -264,6 +272,7 @@ uint16_t WS2812FX_mode_single_block_scan(void)
 
     return _seg->speed * 5;
 }
+#endif
 
 // 多段颜色同时流水效果
 // SIZE_OPTION：像素点大小
@@ -542,6 +551,8 @@ uint16_t WS2812FX_mode_mutil_twihkle(void)
 }
 
 // 多种颜色跳变
+/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+#if 0
 uint16_t WS2812FX_mutil_c_jump(void)
 {
 
@@ -552,6 +563,7 @@ uint16_t WS2812FX_mutil_c_jump(void)
 
     return _seg->speed;
 }
+#endif
 
 extern void aws_pixels_dynamic_mode_change(u8 dir);
 uint8_t poweron_anim_finished = 0;
@@ -799,6 +811,8 @@ uint16_t rgbw_mutil_c_gradual(void)
 // rgb通道呼吸
 // 按照用户需求，亮5秒，灭3秒。这个时间为最小时间单位，进行调节
 // 整体呼吸，亮-》灭-》亮
+/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+#if 0
 uint16_t breath_rgb(void)
 {
 
@@ -823,6 +837,7 @@ uint16_t breath_rgb(void)
         return 20;
     }
 }
+#endif
 
 //-------------------------------------- 声控-----------------------------------------
 // ----------------------------------------------------------------------------全彩音乐效果
@@ -892,6 +907,8 @@ void set_music_fs_trg(u8 p)
 //------------------------------------------七彩声控效果
 extern u8 get_sound_result(void);
 // 渐变，触发变色
+/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+#if 0
 uint16_t fc_music_gradual(void)
 {
 
@@ -971,6 +988,7 @@ uint16_t fc_music_twinkle(void)
     }
     return 100;
 }
+#endif
 
 //----------------------------------------------------------end
 
@@ -1045,6 +1063,8 @@ uint16_t music_energy(void)
     return (sp_en);
 }
 
+/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+#if 0
 uint16_t music_star_sp;
 // 采集声音的ADC值
 void set_mss(uint16_t s)
@@ -1056,6 +1076,7 @@ void set_mss(uint16_t s)
     if (music_star_sp < 10)
         music_star_sp = 10;
 }
+#endif
 uint8_t music_s_m; //0:随机颜色；1：白色，2：蓝色
 void set_music_s_m(u8 m)
 {
@@ -1992,6 +2013,8 @@ uint16_t led_scene_dot_running2(void)
 }
 
 //奥维斯的三个客制效果 10个灯，3个灯跑动
+/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+#if 0
 uint16_t led_scene_dot_running(void)
 {
 
@@ -2042,6 +2065,7 @@ uint16_t led_scene_dot_running(void)
 
     return (_seg->speed);
 }
+#endif
 
 //流星长度
 #define MAX_RATE 12
@@ -2530,6 +2554,8 @@ uint16_t gradual_meteor(void)
 /*
  * Random flickering.
  */
+/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+#if 0
 uint16_t WS2812FX_mode_fire_flicker(void)
 {
     return WS2812FX_fire_flicker(3);
@@ -2542,6 +2568,7 @@ uint16_t WS2812FX_mode_fire_flicker_soft(void)
 {
     return WS2812FX_fire_flicker(6);
 }
+#endif
 
 /*
 * Random flickering, more intensity.
@@ -2554,10 +2581,13 @@ uint16_t WS2812FX_mode_fire_flicker_intense(void)
 /*
  * Random colored firework sparks.
  */
+/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+#if 0
 uint16_t WS2812FX_mode_fireworks_random(void)
 {
     return WS2812FX_fireworks(WS2812FX_color_wheel(WS2812FX_random8()));
 }
+#endif
 
 /*
  * Firework sparks.
@@ -2574,6 +2604,8 @@ uint16_t WS2812FX_mode_fireworks(void)
 /*
  * Firing comets from one end.
  */
+/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+#if 0
 uint16_t WS2812FX_mode_comet(void)
 {
     WS2812FX_fade_out();
@@ -2592,6 +2624,7 @@ uint16_t WS2812FX_mode_comet(void)
 
     return (_seg->speed / _seg_len);
 }
+#endif
 
 /*
  * K.I.T.T.
@@ -2670,6 +2703,8 @@ uint16_t WS2812FX_mode_larson_scanner(void)
 /*
  * Random colored pixels running.
  */
+/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+#if 0
 uint16_t WS2812FX_mode_running_random(void)
 {
     uint8_t size = 2 << SIZE_OPTION;
@@ -2843,11 +2878,14 @@ uint16_t WS2812FX_mode_multi_strobe(void)
         SET_CYCLE;
     return delay;
 }
+#endif
 
 /*
  * Blinks one LED at a time.
  * Inspired by www.tweaking4all.com/hardware/arduino/arduino-led-strip-effects/
  */
+/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+#if 0
 uint16_t WS2812FX_mode_sparkle(void)
 {
     return WS2812FX_sparkle(_seg->colors[1], _seg->colors[0]);
@@ -2933,6 +2971,7 @@ uint16_t WS2812FX_mode_theater_chase_rainbow(void)
     uint32_t color = WS2812FX_color_wheel(_seg_rt->counter_mode_step);
     return WS2812FX_tricolor_chase(color, _seg->colors[1], _seg->colors[1]);
 }
+#endif
 
 /*
  * Running lights effect with smooth sine transition.
@@ -2965,6 +3004,8 @@ uint16_t WS2812FX_mode_running_lights(void)
 }
 
 //客制效果
+/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+#if 0
 uint16_t led_scene_running_lights(void)
 {
     uint8_t size = 1 << SIZE_OPTION;
@@ -3001,10 +3042,13 @@ uint16_t led_scene_running_lights(void)
         SET_CYCLE;
     return (_seg->speed);
 }
+#endif
 
 /*
  * Tricolor chase mode
  */
+/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+#if 0
 uint16_t WS2812FX_mode_tricolor_chase(void)
 {
     return WS2812FX_tricolor_chase(_seg->colors[0], _seg->colors[1],
@@ -3028,6 +3072,7 @@ uint16_t WS2812FX_mode_theater_chase(void)
     return WS2812FX_tricolor_chase(_seg->colors[0], _seg->colors[1],
                                    _seg->colors[1]);
 }
+#endif
 
 /*
  * Cycles a rainbow over the entire string of LEDs.
@@ -3053,6 +3098,8 @@ uint16_t WS2812FX_mode_rainbow_cycle(void)
  * Cycles all LEDs at once through a rainbow.
  整体渐变
  */
+/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+#if 0
 uint16_t WS2812FX_mode_rainbow(void)
 {
     uint32_t color = WS2812FX_color_wheel(_seg_rt->counter_mode_step);
@@ -3103,6 +3150,7 @@ uint16_t WS2812FX_mode_fade(void)
     }
     return (_seg->speed / 128);
 }
+#endif
 
 /*
  * Does the "standby-breathing" of well known i-Devices. Fixed Speed.
@@ -3194,6 +3242,8 @@ uint16_t WS2812FX_mutil_breath(void)
  * to new random colors.
  * 每次以随机颜色变换所有LED
  */
+/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+#if 0
 uint16_t WS2812FX_mode_multi_dynamic(void)
 {
     for (uint16_t i = _seg->start; i <= _seg->stop; i++) {
@@ -3331,6 +3381,7 @@ uint16_t WS2812FX_mode_strobe_rainbow(void)
         WS2812FX_color_wheel(_seg_rt->counter_mode_call & 0xFF),
         _seg->colors[1], true);
 }
+#endif
 
 /*
  * No blinking. Just plain old static light.
@@ -3347,6 +3398,8 @@ uint16_t WS2812FX_mode_static(void)
 }
 
 // 提示效果,白光闪烁
+/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+#if 0
 uint16_t white_tips(void)
 {
     if (_seg_rt->counter_mode_step) {
@@ -3363,6 +3416,7 @@ uint16_t white_tips(void)
     }
     return (300);
 }
+#endif
 
 uint16_t multi_superposition(void)
 {

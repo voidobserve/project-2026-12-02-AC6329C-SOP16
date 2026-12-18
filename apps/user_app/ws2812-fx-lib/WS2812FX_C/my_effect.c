@@ -2,6 +2,8 @@
 #include "WS2812FX.H"
 #include "Adafruit_NeoPixel.H"
 
+/* 旧“涂鸦/本地效果”切换当前无引用，保留备用（见 HEAD 3e63ac4 审计）。 */
+#if 0
 #define MAX_EFFECT 8
 // 0:涂鸦效果，收到涂鸦指令才切换
 // 1：内置效果，按键，IR等操作切换
@@ -79,6 +81,7 @@ void set_effect_type(uint8_t t)
 {
     isWS2812 = t;
 }
+#endif
 
 /* 以下效果切换与初始化实现当前整段用 #if 0 关闭，保留备用 */
 #if 0

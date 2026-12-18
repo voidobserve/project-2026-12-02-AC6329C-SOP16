@@ -9,7 +9,6 @@
 #include "asm/mcpwm.h"
 #include "led_strand_effect.h"
 #include "user_config.h"
-MIC_OFFON MIC_ENABLE; //0-关闭麦克风，1-开启麦克风
 
 const struct ledc_platform_data ledc_data = {
     .index = 0,       //控制器号

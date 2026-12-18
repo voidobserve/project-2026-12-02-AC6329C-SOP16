@@ -1,3 +1,7 @@
+/* 备用涂抹工具模块：当前不在 bd19/Makefile，未参与编译；保留备用。
+ * 启用前须先解决与 led_strip_sys.c 的 m_hsv_to_rgb 重名、g_led_strip 未定义、
+ * smear_dp_parse 只有声明没有实现等问题，并同步恢复 led_strip_sys.c。 */
+#if 0
 // 实现绘画的各种工具
 // 涂抹工具：支持油桶，铅笔，橡皮擦和效果平滑
 #include "paint_tool.h"
@@ -488,3 +492,4 @@ void smooth_handler(smooth_t *smooth_pcb)
 #endif
     }
 }
+#endif

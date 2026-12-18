@@ -3,6 +3,8 @@
 
 //黑色遥控，FFFF
 //开启或关闭ble功能
+#if 0
+/* 旧遥控/电机/17键流星键值码表：当前无引用，保留作协议参考 */
 #define RFKEY_SPEED_PLUS 0xC0
 #define RFKEY_SPEED_SUB  0x20
 #define RFKEY_MODE_ADD   0x40
@@ -66,6 +68,7 @@
 #define RFKEY_SPEED      0x08 //速度
 #define RFKEY_RGBW_COLOR 0x88 //灯光/色温
 #define RFKEY_BRIGHT     0x48 //亮度
+#endif
 // #define pair_code        0x40
 #define pair_code 0xD0
 

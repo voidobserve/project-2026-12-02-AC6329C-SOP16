@@ -15,13 +15,9 @@
 
 #if (PROTOCOL_END == SYS_BUS_END)
 #define __SWP16(n) n
-#define __SWP32(n) n
 #endif
 #if (PROTOCOL_END != SYS_BUS_END)
 #define __SWP16(n) ((((u16)(n) & 0xff00) >> 8) | (((u16)(n) & 0x00FF) << 8))
-#define __SWP32(n)                                                             \
-    (((u32)(n) & 0xff000000 >> 24) | ((u32)(n) & 0x00ff0000 >> 8) |            \
-     ((u32)(n) & 0x0000ff00 << 8) | ((u32)(n) & 0x000000ff << 24))
 
 #endif
 
@@ -48,8 +44,6 @@ typedef enum
 
 #define MAX_DUAN_OF_PAINT 20   //涂抹模式最多支持20段,根据涂鸦平台定义
 #define RGB_SEQUENCE      _GRB //定义RGB通道顺序，根据实际定义
-#define Disp_buf_Len                                                           \
-    1100 //显存大小，决定了可用灯带的长度，3*350=1050，最多1050个灯珠，350组灯
 
 // #define USER_BRIGHTNESS_MAX      (150)   // 本来255，改为150最大，用于限制最大功率
 #define USER_BRIGHTNESS_MAX (112)
@@ -125,11 +119,5 @@ typedef struct
     u16 lenght; //灯带长度
     u8 channel; //通道
 } led_strip_t;
-extern led_strip_t g_led_strip;
-extern u8 on_off_flag;
-extern u32 LED_LEDGTH;
-extern const rgb_sequence_t rgb_sequence_buf[6];
-
-void init_led_strip(led_strip_t *strip);
 
 #endif

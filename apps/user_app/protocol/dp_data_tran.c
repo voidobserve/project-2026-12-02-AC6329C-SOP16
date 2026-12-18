@@ -24,7 +24,6 @@ DP协议转置，提取DP点有效数据
 #include "one_wire.h"
 
 dp_data_header_t dp_data_header; //涂鸦DP数据头
-dp_switch_led_t dp_switch_led;   //DPID_SWITCH_LED开关
 dp_work_mode_t dp_work_mode;     //DPID_WORK_MODE工作模式
 dp_countdown_t dp_countdown;     //DPID_COUNTDOWN倒计时
 dp_music_data_t dp_music_data;   //DPID_MUSIC_DATA音乐灯
@@ -742,12 +741,6 @@ void parse_zd_data(unsigned char *LedCommand)
     }
 }
 
-void respond_led_strip_dp_query(void)
-{
-    int res;
-    u8 buf[] = {DPID_WORK_MODE, 4, 0, 1, 1}; //涂抹模式
-}
-
 /* APP数据解析入口函数
    BLE FFF1 旧协议入口，不是主控 UART 串口协议；经 ble_trans.c 可达；实机未验证 ⚠️ */
 void parse_led_strip_data(u8 *pBuf, u8 len)
@@ -768,18 +761,8 @@ void parse_led_strip_data(u8 *pBuf, u8 len)
     save_user_data_area3();
 }
 
-void tuya_fb_sw_state(void)
-{
-    dp_data_header_t *p_dp;
-    u8 dp_data[4 + 1];
-    p_dp = (dp_data_header_t *)dp_data;
-    p_dp->id = DPID_SWITCH_LED;
-    p_dp->type = DP_TYPE_BOOL;
-    p_dp->len = __SWP16(1);
-    // dp_data[4] = fc_effect.on_off_flag;
-    dp_data[4] = 1; //默认开机
-}
-
+/* 旧 BLE FFF1 状态反馈 helper：仅被 #if 0 的 fb_led_on_off_state 调用，保留备用 */
+#if 0
 /**
  * @brief 向app反馈信息
  *
@@ -795,6 +778,7 @@ void zd_fb_2_app(u8 *p, u8 len)
     trans_uart_rx_to_ble(Send_buffer, len + 6);
     // ble_comm_att_send_data(fd_handle, ATT_CHARACTERISTIC_FFF1_01_VALUE_HANDLE, Send_buffer, len+6, ATT_OP_AUTO_READ_CCC);
 }
+#endif
 
 /* -------------------------------------DPID_CONTROL_DATA 调节模式----------------------------- */
 

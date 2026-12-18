@@ -4,13 +4,6 @@
 #include "led_strand_effect.h"
 #include "user_config.h"
 
-typedef enum
-{
-    FRIST_BYTE,    //第一次上电标志
-    LED_LEDGTH_MS, //灯带长度高8位
-    LED_LEDGTH_LS, //灯带长度低8位
-} FLASH_BYTE_FLAG;
-
 /*
  * 升级默认覆盖与 433 配对码分三块存：
  *   - 用户状态 key 3（save_flash_t，新布局不包含配对码）；

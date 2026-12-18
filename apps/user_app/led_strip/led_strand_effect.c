@@ -26,14 +26,12 @@ static void ls_scene_effect(void);
 void music_effect(void);
 void fc_set_style_custom(void);
 static void strand_rainbow(void);
-void jump_mutil_c(void);
 void strand_breath(void);
 void strand_twihkle(void);
 void strand_flow_water(void);
 void strand_chas_light(void);
 void strand_colorful(void);
 void mutil_seg_grandual(void);
-void mutil_c_grandual(void);
 void ls_set_colors(uint8_t n, color_t *c);
 void ls_set_colors2(uint8_t n, color_t *c);
 void soft_turn_off_lights(void);   //软关灯处理
@@ -193,6 +191,8 @@ void full_color_init(void)
  * @brief 向app反馈灯开关状态
  *
  */
+/* 旧 BLE FFF1 状态反馈接口：当前无调用，保留备用 */
+#if 0
 void fb_led_on_off_state(void)
 {
     uint8_t Send_buffer[6];
@@ -202,6 +202,7 @@ void fb_led_on_off_state(void)
     extern void zd_fb_2_app(u8 * p, u8 len);
     zd_fb_2_app(Send_buffer, 3);
 }
+#endif
 
 /**************************************************软件开机*****************************************************/
 // u8 ledreset_f = 0;
@@ -394,26 +395,6 @@ static void static_mode(void)
 
 //-----------------------------------------------------------------------------------------跳变效果
 
-// 多段颜色跳变
-void jump_mutil_c(void)
-{
-    //WS2812FX_stop();
-    WS2812FX_setSegment_colorOptions(
-        USER_SEGMENT1_INDEX,                          // 第N段
-        user_led_segments[USER_SEGMENT1_INDEX].start, // 起始位置
-        user_led_segments[USER_SEGMENT1_INDEX].end,   // 结束位置
-        &WS2812FX_mode_single_block_scan,             //效果
-        0,                           //颜色，WS2812FX_setColors设置
-        fc_effect.dream_scene.speed, //速度
-        SIZE_MEDIUM);                //选项，这里像素点大小：3
-
-    WS2812FX_set_coloQty(1, fc_effect.dream_scene.c_n);
-    ls_set_colors(fc_effect.dream_scene.c_n, &fc_effect.dream_scene.rgb);
-
-    WS2812FX_start();
-    WS2812FX_trigger();
-}
-
 //开机跳变效果
 void led_poweron_play(void)
 {
@@ -460,26 +441,6 @@ void led_poweron_play(void)
     WS2812FX_setColors(1, scene_colors);
     WS2812FX_setColors(2, scene_colors);
 
-    WS2812FX_start();
-    WS2812FX_trigger();
-}
-
-// 标准跳变，整体颜色跳变
-void standard_jump(void)
-{
-    extern uint16_t WS2812FX_mutil_c_jump(void);
-    //WS2812FX_stop();
-    WS2812FX_setSegment_colorOptions(
-        USER_SEGMENT1_INDEX,                          // 第N段
-        user_led_segments[USER_SEGMENT1_INDEX].start, // 起始位置
-        user_led_segments[USER_SEGMENT1_INDEX].end,   // 结束位置
-        &WS2812FX_mutil_c_jump,                       //效果
-        0,                                //颜色，WS2812FX_setColors设置
-        fc_effect.dream_scene.speed * 50, //速度
-        0);                               //选项，这里像素点大小：3
-
-    WS2812FX_set_coloQty(1, fc_effect.dream_scene.c_n);
-    ls_set_colors(fc_effect.dream_scene.c_n, &fc_effect.dream_scene.rgb);
     WS2812FX_start();
     WS2812FX_trigger();
 }
@@ -533,29 +494,6 @@ void mutil_seg_grandual(void)
     WS2812FX_set_coloQty(1, fc_effect.dream_scene.c_n);
     ls_set_colors(fc_effect.dream_scene.c_n, &fc_effect.dream_scene.rgb);
 
-    WS2812FX_start();
-    WS2812FX_trigger();
-}
-
-// 整条灯带渐变，支持多种颜色之间切换
-// 颜色池：fc_effect.dream_scene.rgb[]
-// 颜色数量fc_effect.dream_scene.c_n
-void mutil_c_grandual(void)
-{
-    extern uint16_t WS2812FX_mutil_c_gradual(void);
-
-    //WS2812FX_stop();
-    WS2812FX_setSegment_colorOptions(
-        USER_SEGMENT1_INDEX,                          // 第N段
-        user_led_segments[USER_SEGMENT1_INDEX].start, // 起始位置
-        user_led_segments[USER_SEGMENT1_INDEX].end,   // 结束位置
-        &WS2812FX_mutil_c_gradual,                    //效果
-        0,                           //颜色，WS2812FX_setColors设置
-        fc_effect.dream_scene.speed, //速度
-        SIZE_MEDIUM);                //选项，这里像素点大小：3,反向/反向
-
-    WS2812FX_set_coloQty(1, fc_effect.dream_scene.c_n);
-    ls_set_colors(fc_effect.dream_scene.c_n, &fc_effect.dream_scene.rgb);
     WS2812FX_start();
     WS2812FX_trigger();
 }
@@ -904,30 +842,6 @@ void seg_mutil_c_flash_random(void)
     WS2812FX_trigger();
 }
 //------------------------------------------------------------------------------------------流星效果
-// 单色流星效果
-void single_meteor(void)
-{
-    uint8_t option;
-    if (fc_effect.dream_scene.direction == IS_forward) {
-        option = 0;
-    } else {
-        option = REVERSE;
-    }
-    extern uint16_t WS2812FX_mode_comet(void);
-    WS2812FX_setSegment_colorOptions(
-        USER_SEGMENT1_INDEX,                          // 第N段
-        user_led_segments[USER_SEGMENT1_INDEX].start, // 起始位置
-        user_led_segments[USER_SEGMENT1_INDEX].end,   // 结束位置
-        &WS2812FX_mode_comet,                         //效果
-        0,                           //颜色，WS2812FX_setColors设置
-        fc_effect.dream_scene.speed, //速度
-        option);                     //选项，这里像素点大小：3,反向/反向
-
-    WS2812FX_set_coloQty(1, fc_effect.dream_scene.c_n);
-    ls_set_colors(fc_effect.dream_scene.c_n, &fc_effect.dream_scene.rgb);
-    WS2812FX_start();
-    WS2812FX_trigger();
-}
 void single_c_meteor(void)
 {
     extern uint16_t meteor_signle_c(void);
@@ -1162,35 +1076,6 @@ void dot_running(void)
     WS2812FX_trigger();
 }
 
-//
-void led_scene_running(void)
-{
-    uint8_t option;
-    extern uint16_t led_scene_dot_running(void);
-    fc_effect.dream_scene.direction = IS_forward;
-    // 正向
-    if (fc_effect.dream_scene.direction == IS_forward) {
-        option = SIZE_MEDIUM | 0;
-    } else {
-        option = SIZE_MEDIUM | REVERSE;
-    }
-
-    //WS2812FX_stop();
-    WS2812FX_setSegment_colorOptions(
-        USER_SEGMENT1_INDEX,                          // 第N段
-        user_led_segments[USER_SEGMENT1_INDEX].start, // 起始位置
-        user_led_segments[USER_SEGMENT1_INDEX].end,   // 结束位置
-        &led_scene_dot_running,                       //效果
-        0,                           //颜色，WS2812FX_setColors设置
-        fc_effect.dream_scene.speed, //速度
-        option);                     //选项，这里像素点大小：3,反向/反向
-    WS2812FX_set_coloQty(1, fc_effect.dream_scene.c_n);
-    ls_set_colors(fc_effect.dream_scene.c_n, &fc_effect.dream_scene.rgb);
-
-    WS2812FX_start();
-    WS2812FX_trigger();
-}
-
 //反弹流水
 void rebound_flow(void)
 {
@@ -1407,6 +1292,8 @@ void ls_set_color(uint8_t n, uint32_t c)
     }
 }
 
+/* 备用接口：当前无调用（运行时修改灯带长度 / 音乐子模式步进），保留备用 */
+#if 0
 // ------------------------------------------------灯带长度
 void set_ls_lenght(u16 l)
 {
@@ -1440,6 +1327,7 @@ void music_mode_sub(void)
     fc_effect.Now_state = IS_light_music;
     set_fc_effect();
 }
+#endif
 
 void set_music_mode(u8 m)
 {
@@ -1494,6 +1382,8 @@ u8 get_effect_p(void)
         return 0;
 }
 
+/* 旧 APP 命令码表 / 遥控颜色码表：当前无引用，作为旧协议参考保留 */
+#if 0
 //app指令
 const u8 app_cmd_collections[12][30] = {
     //三色跳变  速度固定 2s跳一下
@@ -1535,6 +1425,7 @@ const u8 yaokong_ctrl[7][3] = {
     {0x04, 0x02, 0x5}, //紫色   5
     {0x04, 0x02, 0x6}, //白色   6
 };
+#endif
 
 // 幻彩灯静态模式切换
 void aws_pixels_static_mode_change(u8 dir)

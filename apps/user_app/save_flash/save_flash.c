@@ -362,7 +362,3 @@ void save_user_data_area3_deal(void)
     save_user_data_area3_retry_count = 0;
     USER_DEBUG_PRINTF("save retry exhausted\n");
 }
-
-void read_user_data_area3(void)
-{
-}

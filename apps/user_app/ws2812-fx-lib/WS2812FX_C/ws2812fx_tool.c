@@ -15,6 +15,8 @@ extern uint8_t _running, _triggered;
  * rev = 0:两个颜色同向， =1color2反方向擦除
  * IS_REVERSE:流水方向
  */
+/* 当前未使用动画 helper，保留备用（见 HEAD 3e63ac4 审计）。 */
+#if 0
 uint16_t WS2812FX_color_wipe(uint32_t color1, uint32_t color2, uint8_t rev)
 {
     if (_seg_rt->counter_mode_step < _seg_len) {
@@ -129,6 +131,7 @@ uint16_t WS2812FX_twinkle(uint32_t color1, uint32_t color2)
     _seg_rt->counter_mode_step--;
     return (_seg->speed / _seg_len);
 }
+#endif
 
 /*
  * fade out functions
@@ -224,6 +227,8 @@ uint32_t WS2812FX_color_blend(uint32_t color1, uint32_t color2, uint8_t blend)
 /*
  * twinkle_fade function
  */
+/* 当前未使用动画 helper，保留备用（见 HEAD 3e63ac4 审计）。 */
+#if 0
 uint16_t WS2812FX_twinkle_fade(uint32_t color)
 {
     WS2812FX_fade_out();
@@ -345,6 +350,7 @@ uint16_t WS2812FX_running(uint32_t color1, uint32_t color2)
         SET_CYCLE;
     return (_seg->speed / _seg_len);
 }
+#endif
 
 /*
  * Fireworks function.
@@ -417,6 +423,8 @@ uint16_t WS2812FX_fire_flicker(int rev_intensity)
  * Alternate between color1 and color2
  * if(strobe == true) then create a strobe effect
  */
+/* 当前未使用动画 helper，保留备用（见 HEAD 3e63ac4 审计）。 */
+#if 0
 uint16_t WS2812FX_blink(uint32_t color1, uint32_t color2, uint8_t strobe)
 {
     if (_seg_rt->counter_mode_call & 1) {
@@ -430,6 +438,7 @@ uint16_t WS2812FX_blink(uint32_t color1, uint32_t color2, uint8_t strobe)
         return strobe ? 20 : (_seg->speed / 2);
     }
 }
+#endif
 
 // 反向移动某一段
 // s起始地址
