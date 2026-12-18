@@ -204,6 +204,10 @@ u8 mid_spectrum_get_style(void);
 u16 mid_spectrum_effect(void);  /* 段1 的效果函数本体 */
 void mid_spectrum_attach(void); /* 把段1 挂成频谱（每次装配效果后调用） */
 
+/* 段1 单灯索引诊断模式（仅 USER_SEG1_ORDER_TEST_ENABLE=1 时编译，由 app_main 调用） */
+void seg1_order_test_begin(void);
+void seg1_order_test_tick(void);
+
 /************************************************** 白光灯覆盖WS2812灯带 *****************************************************/
 void user_ex_white_light_set_power(uint8_t power);
 void user_ex_white_light_switch_power(void);

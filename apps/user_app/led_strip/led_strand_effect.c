@@ -2433,6 +2433,119 @@ void mid_spectrum_attach(void)
     WS2812FX_triggerSegment(USER_SEGMENT1_INDEX);
 }
 
+/************************************************** 段1 单灯索引诊断模式 *****************************************************/
+#if USER_SEG1_ORDER_TEST_ENABLE
+/*
+ * 上电自动运行的单灯索引测试：不经过 WS2812FX_service()，直接写像素缓冲并 show，
+ * 因此不受主控开机命令/情景/音乐/开机动画影响；整灯只有 1 颗测试灯被点亮。
+ * 索引 0 → 最后 → 0 往返；端点白，上行为绿，下行为蓝；每步 USER_SEG1_ORDER_TEST_STEP_MS。
+ * 默认候选 LEN=80（HTML 10 列合计）；若实际段1=77，索引 77~79 在灯带末端被丢弃、不会亮。
+ */
+static u16 seg1_order_test_idx;
+static u8 seg1_order_test_rev;
+static unsigned long seg1_order_test_last_ms;
+
+static void seg1_order_test_advance(void)
+{
+    u16 last = (u16)(USER_SEG1_ORDER_TEST_LEN - 1);
+
+    if (last == 0) {
+        seg1_order_test_idx = 0;
+        seg1_order_test_rev = 0;
+        return;
+    }
+
+    if (!seg1_order_test_rev) {
+        if (seg1_order_test_idx >= last) {
+            seg1_order_test_rev = 1;
+            seg1_order_test_idx = (u16)(last - 1);
+        } else {
+            seg1_order_test_idx++;
+        }
+    } else {
+        if (seg1_order_test_idx == 0) {
+            seg1_order_test_rev = 0;
+            seg1_order_test_idx = 1;
+        } else {
+            seg1_order_test_idx--;
+        }
+    }
+}
+
+static void seg1_order_test_log(void)
+{
+#if USER_DEBUG_LOG_ENABLE
+    USER_DEBUG_PRINTF("SEG1 order idx=%u/%u led=%u dir=%s\n",
+                      (unsigned)seg1_order_test_idx,
+                      (unsigned)(USER_SEG1_ORDER_TEST_LEN - 1),
+                      (unsigned)(USER_SEGMENT1_START + seg1_order_test_idx),
+                      seg1_order_test_rev ? "down" : "up");
+#endif
+}
+
+static void seg1_order_test_output(void)
+{
+    u16 last = (u16)(USER_SEG1_ORDER_TEST_LEN - 1);
+    u32 color;
+
+    /* 诊断模式最高优先级：主控命令或 VM 残留状态不能把别的灯点亮 */
+    fc_effect.rgbw_on_off_flag = DEVICE_OFF;
+    fc_effect.led1_on_off_flag = DEVICE_OFF;
+    fc_effect.led_on_off_flag = DEVICE_ON;
+    fc_effect.Now_state = IS_light_music; /* 避免 ws2812_drive 的静态模式再缩放 */
+    fc_effect.b = USER_BRIGHTNESS_MAX;
+#if WHITE_LIGHT_EX_ENABLE
+    fc_effect.ex_white_light_power = 0; /* 白光覆盖会把段1整段填白 */
+#endif
+    WS2812FX_setBrightness(fc_effect.b);
+
+    Adafruit_NeoPixel_clear();
+    if (seg1_order_test_idx == 0 || seg1_order_test_idx == last) {
+        color = 0xFFFFFF; /* 端点白 */
+    } else if (seg1_order_test_rev) {
+        color = 0x0000FF; /* 反向下行蓝 */
+    } else {
+        color = 0x00FF00; /* 正向上行绿 */
+    }
+    /* 诊断模式旁路了 WS2812FX_service()，库全局 _seg 为 NULL；
+       WS2812FX_setPixelColor() 的 IS_GAMMA 宏会解引用 _seg->options，
+       因此这里直接写 NeoPixel 缓冲（同样经过亮度缩放与 RGB 顺序处理）。 */
+    Adafruit_NeoPixel_setPixelColor(
+        (uint16_t)(USER_SEGMENT1_START + seg1_order_test_idx), color);
+    WS2812FX_show();
+}
+
+void seg1_order_test_begin(void)
+{
+    seg1_order_test_idx = 0;
+    seg1_order_test_rev = 0;
+    seg1_order_test_last_ms = HAL_GetTick();
+
+    USER_DEBUG_PRINTF("SEG1 order test: count=%u first_led=%u last_led=%u "
+                      "step=%ums\n",
+                      (unsigned)USER_SEG1_ORDER_TEST_LEN,
+                      (unsigned)USER_SEGMENT1_START,
+                      (unsigned)(USER_SEGMENT1_START +
+                                 USER_SEG1_ORDER_TEST_LEN - 1),
+                      (unsigned)USER_SEG1_ORDER_TEST_STEP_MS);
+    seg1_order_test_log();
+    seg1_order_test_output();
+}
+
+void seg1_order_test_tick(void)
+{
+    unsigned long now = HAL_GetTick();
+
+    if ((unsigned long)(now - seg1_order_test_last_ms) >=
+        (unsigned long)USER_SEG1_ORDER_TEST_STEP_MS) {
+        seg1_order_test_last_ms = now;
+        seg1_order_test_advance();
+        seg1_order_test_log();
+    }
+    seg1_order_test_output();
+}
+#endif /* USER_SEG1_ORDER_TEST_ENABLE */
+
 /************************************************** 总效果调度函数 *****************************************************/
 u8 music_flag = 1;
 

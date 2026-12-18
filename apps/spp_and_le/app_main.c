@@ -312,6 +312,9 @@ void main_while(void *priv)
 
 void task_timer_10ms_isr(void *priv)
 {
+#if USER_SEG1_ORDER_TEST_ENABLE
+    seg1_order_test_tick();
+#else
     extern uint8_t poweron_anim_finished;
     extern void aws_pixels_dynamic_mode_change(u8 dir);
     extern void aws_pixels_static_mode_change(u8 dir);
@@ -324,6 +327,7 @@ void task_timer_10ms_isr(void *priv)
     }
 
     WS2812FX_service();
+#endif
     save_user_data_area3_deal();
 }
 
@@ -347,9 +351,16 @@ void my_main(void)
     led_state_init(); //幻彩 初始化LED接口
 
     full_color_init();
+#if !USER_SEG1_ORDER_TEST_ENABLE
     WS2812FX_service();
+#endif
 
     ct_uart_init_a(115200); //串口初始化
+
+#if USER_SEG1_ORDER_TEST_ENABLE
+    /* 诊断模式：串口就绪后启动，保证首行 SEG1 order 日志可见；上电自动运行 */
+    seg1_order_test_begin();
+#endif
 
     // 10ms调用
     sys_s_hi_timer_add(NULL, main_while, 10);

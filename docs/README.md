@@ -6,7 +6,7 @@
 
 1. **状态**都在 `fc_effect`（存 VM 区域 3）；**命令**从主控串口帧 `EA | LEN | CMD | DATA | CRC` 来；**灯**从段0 RGB 1 颗（PA1/PA2/PB5）、段1 短灯 77 颗（PA7/LEDC0）、段2 长灯 84 颗（PA8/LEDC1，两条灯带并联当一条）出，合计 162 颗。
 2. **短灯**（段1）上电默认声控/频谱，只在 5 款频谱之间切换（短灯换款命令 `0x05 0x09` 或 30s 黑态自动轮播；能量帧 `0x04` 只改高度）；**长灯**（段2）跑 14 档情景/音乐。**能量传输请求（`0x06 01/00`）只跟总开关走**：总开机（`0x05 0x0C`）开启、总关机（`0x05 0x0B`）关闭，切情景/静态/分闸/遥控开关都不动 `0x06`。
-3. **当前配置**：段长 `1 + 77 + 84 = 162`；`USER_DEBUG_LOG_ENABLE=1`、`USER_RF433_FORCE_REPAIR_ON_BOOT=0`；用户状态 `HEADER_VALUE=0xAB`，升级判定用 `USER_CFG_PRODUCT_ID=0x2110` + `USER_CFG_SCHEMA_VER=0x0300` + 自动编译的 `USER_CFG_BUILD_STAMP`（存 VM key 44），433 配对码独立存 VM key 45。旧诊断宏 `LED_COUNT_TEST_ENABLE` 与 `mid_count_test()` 已删除，当前正常跑效果；正式版把 `USER_DEBUG_LOG_ENABLE` 改回 0。
+3. **当前配置**：**正在做段1单灯索引诊断**——`USER_SEG1_ORDER_TEST_ENABLE=1`、候选 `USER_SEG1_ORDER_TEST_LEN=80`、步进 250ms；上电只跑段1单灯（段0/段2/正常灯效不输出），有效段1暂按 80、总计 165，用于确认灯珠顺序/颗数；测完改 0 后恢复正常段长 `1 + 77 + 84 = 162` 与 5 款频谱，说明见 [调试两路幻彩灯](how-to/调试两路幻彩灯.md)。`USER_DEBUG_LOG_ENABLE=1`、`USER_RF433_FORCE_REPAIR_ON_BOOT=0`；用户状态 `HEADER_VALUE=0xAB`，升级判定用 `USER_CFG_PRODUCT_ID=0x2110` + `USER_CFG_SCHEMA_VER=0x0300` + 自动编译的 `USER_CFG_BUILD_STAMP`（存 VM key 44），433 配对码独立存 VM key 45。旧诊断宏 `LED_COUNT_TEST_ENABLE` 与 `mid_count_test()` 已删除，不要恢复；正式版把 `USER_DEBUG_LOG_ENABLE` 和 `USER_SEG1_ORDER_TEST_ENABLE` 都改回 0。
 
 ```text
                       ┌─ 段0 RGB 1 颗（PA1/PA2/PB5，PWM）
@@ -119,4 +119,4 @@
 
 1. **能量传输请求（`0x06 01/00`）只跟总开关走**：总开机（`0x05 0x0C`）发一次 `06 01`，总关机（`0x05 0x0B`）发一次 `06 00`；切长灯模式（`0x05 0x07` 等）、静态色、幻彩总开关（`0x05 0x03`）、强制开/关（`0x05 0x01/0x02`）、短灯/长灯单开（`0x05 0x40/0x41`）、白光都不发 `0x06`。段1 超过 500ms 没有能量帧（`0x04`）就整段黑——不是段1 被情景顶掉。
 2. **短灯不是情景灯**：长灯模式下一档（`0x05 0x07`）时短灯只是重挂、不换款；短灯换款靠短灯换款命令（`0x05 0x09`），高度靠能量帧（`0x04`）；`0x05 0x09` 不负责挂载，`0x05 0x10/0x44/0x45` 切静态时短灯仍频谱（仅静态亮度倍率影响）。
-3. **旧诊断宏已删除**：`LED_COUNT_TEST_ENABLE`、`mid_count_test()`、`COUNT`/`SHOW`/`ATTACH` 日志都不在了，别按旧文档恢复；`ATTACH`/`MID adc=` 打印当前被注释，`0x04` 限频打印在 `#if 0`。`HEADER_VALUE=0xAB` 只守新用户状态：改它只重置情景/亮度/开关记忆，**不再清 433 配对码**；升级默认覆盖由 key 44 的升级戳（产品 ID + schema + 构建戳）驱动，配对码独立存 key 45；`USER_DEBUG_LOG_ENABLE` 只控制打印，只有 `USER_RF433_FORCE_REPAIR_ON_BOOT=1` 才清配对码。
+3. **旧诊断宏已删除，当前临时诊断另有关闭开关**：`LED_COUNT_TEST_ENABLE`、`mid_count_test()`、`COUNT`/`SHOW`/`ATTACH` 日志都不在了，别按旧文档恢复；当前临时段1单灯索引诊断用 `USER_SEG1_ORDER_TEST_ENABLE=1`（见上一条与 [调试两路幻彩灯](how-to/调试两路幻彩灯.md)），测完改 0。`ATTACH`/`MID adc=` 打印当前被注释，`0x04` 限频打印在 `#if 0`。`HEADER_VALUE=0xAB` 只守新用户状态：改它只重置情景/亮度/开关记忆，**不再清 433 配对码**；升级默认覆盖由 key 44 的升级戳（产品 ID + schema + 构建戳）驱动，配对码独立存 key 45；`USER_DEBUG_LOG_ENABLE` 只控制打印，只有 `USER_RF433_FORCE_REPAIR_ON_BOOT=1` 才清配对码。
