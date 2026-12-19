@@ -538,24 +538,6 @@ void uart_key_handle(uint8_t *buffer, uint32_t len)
             uart_buffer_print("UART_RX_PACKET", buffer, len,
                               0x80000000 | ((buffer[2] << 8) & 0xFF00) |
                                   ((buffer[3]) & 0xFF));
-        } else {
-#if 0
-            /* 能量帧（0x04）默认不上报；调试声控时打开本分支做限频打印：
-               前 3 帧 + 每 10 帧一次。不打印原始 RX 字节流；调试完恢复 #if 0。 */
-            static uint32_t dbg_04_count = 0;
-
-            dbg_04_count++;
-            if (dbg_04_count <= 3 || (dbg_04_count % 10) == 0) {
-                uart_buffer_print("UART_RX_0x04", buffer, len,
-                                  0x80000000 |
-                                      (UART_CMD_ENERGY_FRAME << 8) |
-                                      (buffer[3] & 0xFF));
-                USER_DEBUG_PRINTF(
-                    "UART_0x04 n=%u adc=%u len=%u\n", (unsigned)dbg_04_count,
-                    (unsigned)((len >= 6) ? ((buffer[3] << 8) | buffer[4]) : 0),
-                    (unsigned)len);
-            }
-#endif
         }
 #endif
 
@@ -774,6 +756,34 @@ void uart_key_handle(uint8_t *buffer, uint32_t len)
             music_adc = buffer[3] << 8 | buffer[4];
             /* 2110：只有真正的能量帧才刷新中间段频谱 */
             mid_music_update(music_adc);
+#if USER_DEBUG_LOG_ENABLE
+            {
+                /* 能量帧调试：在 0x04 处理完成后每帧打印，带出旧档位和新单值目标，
+                   便于按真实 80ms 帧率核对映射/平滑/回落；调试时打开，平时关闭。 */
+                static uint32_t dbg_energy_cnt = 0;
+                uint16_t target_q10;
+
+                dbg_energy_cnt++;
+                /* 能量帧的 hi 字节不固定，传 flags=0 只打印原始帧，避免被误标 UNKNOW CMD */
+                uart_buffer_print("UART_RX_0x04", buffer, len, 0);
+#if USER_SEG1_ANIM_ENABLE
+                /* 新七配色：原始 adc 线性映射；旧档位 level 只作日志/旧回退对照 */
+                target_q10 = (uint16_t)(((uint32_t)music_adc * 1024u) /
+                                        SEG1_ANIM_ADC_FULL);
+#else
+                target_q10 = (uint16_t)(((uint32_t)mid_music_level * 1024u) /
+                                        MID_SPEC_FULL_LEVEL);
+#endif
+                if (target_q10 > 1024u) {
+                    target_q10 = 1024u;
+                }
+                USER_DEBUG_PRINTF(
+                    "UART_0x04 n=%u adc=%u level=%u target=%u len=%u\n",
+                    (unsigned)dbg_energy_cnt, (unsigned)music_adc,
+                    (unsigned)mid_music_level, (unsigned)target_q10,
+                    (unsigned)len);
+            }
+#endif
         } else if (buffer[2] == UART_CMD_STATUS_LED) {
             /* 状态灯命令（0x01）：只控制段0 RGB，子命令在 DATA[0]；
                0x1D 待机=黄、0x1E 蓝牙=蓝闪、0x1F 蓝牙主机=蓝紫跳、

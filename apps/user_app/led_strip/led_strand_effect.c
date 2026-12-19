@@ -2411,7 +2411,8 @@ void music_effect(void)
  * 的编译期检查保证一致；改段1 颗数时须同步更新映射表和该宏。
  *
  * 行为约定：
- *   - 驱动：主控能量帧（0x04）→ mid_music_level → 单值电平，达到 MID_SPEC_FULL_LEVEL 满高；
+ *   - 驱动：主控能量帧（0x04）原始值 mid_energy_adc → 线性单值目标
+ *     target=min(1024, adc*1024/SEG1_ANIM_ADC_FULL)（满高基准当前 18000；旧 0~20 档仅供旧回退/日志）；
  *     只做正向柱，10 列共用同一总能量（单值无法分 10 频段，故同比例升降），不读旧 mid_anim，
  *     也不再使用内置合成节拍。
  *   - 配色：七套配色方案作为动画索引（mid_spectrum_i，0 ~ SEG1_ANIM_SCHEME_NUM-1）；
@@ -2419,7 +2420,7 @@ void music_effect(void)
  *     不做自动换色与中心/镜像等其他形态。
  *   - 显示：柱体只输出高饱和纯色（经典三段=纯绿/纯黄/纯红；其余索引也用纯色，不沿用原稿偏白色值）；
  *     白峰为独立单点：每列只在 pk 行写 1 个纯白像素（该行必须未点亮，不混进柱体、不与柱色叠加），
- *     峰值逐帧 -9/1024 回落；未点亮行不铺底色（写 0）；无音乐时整段写 0。
+ *     峰值每 10ms 回落 SEG1_ANIM_PEAK_DECAY_STEP（当前 24/1024）；未点亮行不铺底色（写 0）；无音乐时整段写 0。
  *   - 颜色取配色原 RGB，仍受亮度上限/门控/白光覆盖/静态倍率约束；新代码统一 uint8_t/
  *     uint16_t/uint32_t，局部变量在函数块开头声明。
  */
@@ -2655,8 +2656,10 @@ static void seg1_anim_draw(uint8_t scheme)
 /**
  * @brief 段1 七配色频谱动画帧：按单值能量更新电平/峰值并输出
  * @return 下一帧间隔（SEG1_ANIM_FRAME_MS）
- * @note 有能量时沿用 100fps 等效的快速上升/慢回落，峰值逐帧 -9/1024 回落；无能量或超时整段清 0
- *       并置 dark；10 列共用同一电平，不按列做频段权重；白峰是独立单点（不与柱色叠加），无底色。
+ * @note 新七配色用原始能量线性映射：target=min(1024, adc*1024/SEG1_ANIM_ADC_FULL)；
+ *       每 10ms 按 SEG1_ANIM_ATTACK_STEP/SEG1_ANIM_RELEASE_STEP 向目标靠近；峰值每 10ms 回落
+ *       SEG1_ANIM_PEAK_DECAY_STEP；无能量或超时整段清 0 并置 dark；10 列共用同一电平；
+ *       白峰是独立单点（不与柱色叠加），无底色。
  */
 static uint16_t seg1_anim_effect(void)
 {
@@ -2674,17 +2677,19 @@ static uint16_t seg1_anim_effect(void)
         return SEG1_ANIM_FRAME_MS;
     }
 
-    target = (uint16_t)(((uint32_t)mid_music_level * 1024u) / MID_SPEC_FULL_LEVEL);
+    target = (uint16_t)(((uint32_t)mid_energy_adc * 1024u) / SEG1_ANIM_ADC_FULL);
     if (target > 1024u) {
         target = 1024u;
     }
     old = seg1_anim_level_q10;
     if (target > old) {
-        next = (uint16_t)(((uint32_t)old * 497u +
-                           (uint32_t)target * 527u + 512u) >> 10);
+        next = (uint16_t)(((uint32_t)old * (1024u - SEG1_ANIM_ATTACK_STEP) +
+                           (uint32_t)target * SEG1_ANIM_ATTACK_STEP + 512u) >>
+                          10);
     } else {
-        next = (uint16_t)(((uint32_t)old * 909u +
-                           (uint32_t)target * 115u + 512u) >> 10);
+        next = (uint16_t)(((uint32_t)old * (1024u - SEG1_ANIM_RELEASE_STEP) +
+                           (uint32_t)target * SEG1_ANIM_RELEASE_STEP + 512u) >>
+                          10);
     }
     if (next > 1024u) {
         next = 1024u;
@@ -2693,7 +2698,9 @@ static uint16_t seg1_anim_effect(void)
     if (next > seg1_anim_peak_q10) {
         seg1_anim_peak_q10 = next;
     } else {
-        p = (seg1_anim_peak_q10 > 9u) ? (uint16_t)(seg1_anim_peak_q10 - 9u) : 0;
+        p = (seg1_anim_peak_q10 > SEG1_ANIM_PEAK_DECAY_STEP)
+                ? (uint16_t)(seg1_anim_peak_q10 - SEG1_ANIM_PEAK_DECAY_STEP)
+                : 0;
         if (p < next) {
             p = next;
         }

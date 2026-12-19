@@ -3890,6 +3890,7 @@ uint16_t f_longmeteor_signle_blink(void)
 
 uint8_t mid_music_level = 0;    /* 0~20 档，0 表示没有有效能量 */
 uint16_t mid_music_idle_ms = 0; /* 距上一帧能量信号的时间，10ms 递增 */
+uint16_t mid_energy_adc = 0;    /* 最近一帧原始能量，新七配色段1 的线性映射输入 */
 uint8_t mid_spectrum_i = 0;     /* 当前动画索引：默认 0~6（7 配色）/ 旧回退 0~4（5 款） */
 uint16_t mid_dbg_adc =
     0; /* 最近一帧原始能量值，仅调试打印用（mid_music_update 写入） */

@@ -620,23 +620,25 @@ u16 music_voice[21] = {
 u8 close_music = 0;
 
 /**
- * @brief 把能量帧原始能量换算成档位并刷新段1（中间段）频谱
+ * @brief 把能量帧原始能量写入新段1 映射输入，并换算旧档位、刷新熄灭计时
  *
  * 不放进 sound_handle() 的原因：当前 sound_handle() 只在灯开且 music_flag==1
  * 时更新段2 的音乐触发，情景模式/静态模式下整段不执行；段1 的能量频谱若等它
- * 就永远收不到数据。因此由 uart_a.c 收到能量帧（0x04）时直接调用本函数，再经
- * mid_music_feed() 刷新 mid_music_level。只有真正的能量帧会刷新
+ * 就永远收不到数据。因此由 uart_a.c 收到能量帧（0x04）时直接调用本函数：原始 adc 写
+ * mid_energy_adc（新七配色段1 线性映射用），再经 mid_music_feed() 刷新旧
+ * mid_music_level（旧回退/日志用）。只有真正的能量帧会刷新
  * mid_music_idle_ms，idle 到 MID_MUSIC_TIMEOUT_MS 后段1 才按无能量熄灭，
  * 别的命令不会误刷新空闲计时。
  * @param adc 能量帧（0x04）的原始能量（16 位大端拼出的值，0~65535）
- * @note 输出 0~20 档；MID_GAIN_ADAPTIVE=1 时按峰值归一到 0~20，否则查
- *       music_voice 表。
+ * @note 旧档位仍输出 0~20（MID_GAIN_ADAPTIVE=1 时按峰值归一，否则查
+ *       music_voice 表）；新七配色段1 的柱高只读 mid_energy_adc 原始值。
  */
 void mid_music_update(uint16_t adc)
 {
     uint8_t i;
 
     mid_dbg_adc = adc; /* 只给调试打印看，不影响换算 */
+    mid_energy_adc = adc; /* 新七配色段1 直接用原始能量做线性映射；同时保留旧档位给旧回退/日志 */
 
     if (adc <= 10) /* 静音：按无声处理 */
     {
