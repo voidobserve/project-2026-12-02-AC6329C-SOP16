@@ -2411,8 +2411,11 @@ void music_effect(void)
  * 的编译期检查保证一致；改段1 颗数时须同步更新映射表和该宏。
  *
  * 行为约定：
- *   - 驱动：主控能量帧（0x04）原始值 mid_energy_adc → 线性单值目标
- *     target=min(1024, adc*1024/SEG1_ANIM_ADC_FULL)（满高基准当前 18000；旧 0~20 档仅供旧回退/日志）；
+ *   - 驱动：主控能量帧（0x04）原始值经设备端 AGC 归一到单值目标 mid_energy_target_q10
+ *     （参考近期有效能量，平时慢跟约 2s、大偏离快跟约 0.3s；二次目标曲线平时约 39% 高，
+ *     约 1.76 倍参考到满高；强峰目标≥75% 时快升，让 100% 幅度够得着）；
+ *     mid_energy_adc<=SEG1_ANIM_ADC_GATE 或停发超 MID_MUSIC_TIMEOUT_MS 整段灭；
+ *     旧 0~20 档仅供旧回退/日志；
  *     只做正向柱，10 列共用同一总能量（单值无法分 10 频段，故同比例升降），不读旧 mid_anim，
  *     也不再使用内置合成节拍。
  *   - 配色：七套配色方案作为动画索引（mid_spectrum_i，0 ~ SEG1_ANIM_SCHEME_NUM-1）；
@@ -2654,21 +2657,24 @@ static void seg1_anim_draw(uint8_t scheme)
 }
 
 /**
- * @brief 段1 七配色频谱动画帧：按单值能量更新电平/峰值并输出
+ * @brief 段1 七配色频谱动画帧：按单值 AGC 目标更新电平/峰值并输出
  * @return 下一帧间隔（SEG1_ANIM_FRAME_MS）
- * @note 新七配色用原始能量线性映射：target=min(1024, adc*1024/SEG1_ANIM_ADC_FULL)；
- *       每 10ms 按 SEG1_ANIM_ATTACK_STEP/SEG1_ANIM_RELEASE_STEP 向目标靠近；峰值每 10ms 回落
- *       SEG1_ANIM_PEAK_DECAY_STEP；无能量或超时整段清 0 并置 dark；10 列共用同一电平；
- *       白峰是独立单点（不与柱色叠加），无底色。
+ * @note 目标由 mid_music_update() 内的设备端 AGC 生成：近期有效能量参考归一，
+ *       target 取 mid_energy_target_q10（二次曲线；近期平均约 39% 高、约 1.76 倍参考满高）；
+ *       每 10ms 上升按 SEG1_ANIM_ATTACK_STEP，强峰（target≥SEG1_ANIM_ATTACK_FAST_FROM）改用
+ *       SEG1_ANIM_ATTACK_FAST_STEP 快升；回落按 SEG1_ANIM_RELEASE_STEP；峰值每 10ms 回落
+ *       SEG1_ANIM_PEAK_DECAY_STEP；adc<=SEG1_ANIM_ADC_GATE（含 0）或停发超 MID_MUSIC_TIMEOUT_MS
+ *       整段清 0 并置 dark；10 列共用同一电平；白峰是独立单点（不与柱色叠加），无底色。
  */
 static uint16_t seg1_anim_effect(void)
 {
     uint16_t old;
     uint16_t target;
+    uint16_t attack_step;
     uint16_t next;
     uint16_t p;
 
-    if (mid_music_level == 0 ||
+    if (mid_energy_adc <= SEG1_ANIM_ADC_GATE ||
         mid_music_idle_ms >= MID_MUSIC_TIMEOUT_MS) {
         seg1_anim_level_q10 = 0;
         seg1_anim_peak_q10 = 0;
@@ -2677,14 +2683,17 @@ static uint16_t seg1_anim_effect(void)
         return SEG1_ANIM_FRAME_MS;
     }
 
-    target = (uint16_t)(((uint32_t)mid_energy_adc * 1024u) / SEG1_ANIM_ADC_FULL);
+    target = mid_energy_target_q10;
     if (target > 1024u) {
         target = 1024u;
     }
     old = seg1_anim_level_q10;
     if (target > old) {
-        next = (uint16_t)(((uint32_t)old * (1024u - SEG1_ANIM_ATTACK_STEP) +
-                           (uint32_t)target * SEG1_ANIM_ATTACK_STEP + 512u) >>
+        attack_step = (target >= SEG1_ANIM_ATTACK_FAST_FROM)
+                          ? SEG1_ANIM_ATTACK_FAST_STEP
+                          : SEG1_ANIM_ATTACK_STEP;
+        next = (uint16_t)(((uint32_t)old * (1024u - attack_step) +
+                           (uint32_t)target * attack_step + 512u) >>
                           10);
     } else {
         next = (uint16_t)(((uint32_t)old * (1024u - SEG1_ANIM_RELEASE_STEP) +

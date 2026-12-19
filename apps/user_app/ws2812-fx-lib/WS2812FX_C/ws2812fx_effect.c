@@ -3890,7 +3890,10 @@ uint16_t f_longmeteor_signle_blink(void)
 
 uint8_t mid_music_level = 0;    /* 0~20 档，0 表示没有有效能量 */
 uint16_t mid_music_idle_ms = 0; /* 距上一帧能量信号的时间，10ms 递增 */
-uint16_t mid_energy_adc = 0;    /* 最近一帧原始能量，新七配色段1 的线性映射输入 */
+uint16_t mid_energy_adc = 0;    /* 最近一帧原始能量（每帧含0），新七配色段1 的 AGC/门限输入 */
+uint16_t mid_energy_target_q10 = 0; /* 最近有效能量帧的 AGC 目标（0~1024；无有效帧=0） */
+uint16_t mid_energy_agc_ref = 0;    /* 段1 AGC 参考能量（近期有效 adc 的慢/快平均；0=尚未建立） */
+uint16_t mid_energy_silent_ms = 0;  /* 连续无可视能量的 10ms 计数（封顶 SEG1_ANIM_AGC_RESET_MS） */
 uint8_t mid_spectrum_i = 0;     /* 当前动画索引：默认 0~6（7 配色）/ 旧回退 0~4（5 款） */
 uint16_t mid_dbg_adc =
     0; /* 最近一帧原始能量值，仅调试打印用（mid_music_update 写入） */
@@ -3926,6 +3929,18 @@ void mid_music_tick(void)
 {
     if (mid_music_idle_ms < 60000)
         mid_music_idle_ms += 10;
+
+    /* 段1 新七配色 AGC：无有效能量持续计时；连续静音或停发满重置时间后清参考，
+       下次有效帧 ref=adc 从当前音量重新起步（首帧约 39% 高）。 */
+    if (mid_energy_adc <= SEG1_ANIM_ADC_GATE &&
+        mid_energy_silent_ms < SEG1_ANIM_AGC_RESET_MS) {
+        mid_energy_silent_ms += 10u;
+    }
+    if (mid_music_idle_ms >= SEG1_ANIM_AGC_RESET_MS ||
+        mid_energy_silent_ms >= SEG1_ANIM_AGC_RESET_MS) {
+        mid_energy_agc_ref = 0;
+        mid_energy_target_q10 = 0;
+    }
 
 #if MID_GAIN_ADAPTIVE
     /* 自适应基准：每 10ms 衰减一点，约 3.5s 半衰；帧率变了也不影响手感 */

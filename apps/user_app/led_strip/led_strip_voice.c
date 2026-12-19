@@ -620,25 +620,117 @@ u16 music_voice[21] = {
 u8 close_music = 0;
 
 /**
- * @brief 把能量帧原始能量写入新段1 映射输入，并换算旧档位、刷新熄灭计时
+ * @brief 按 AGC 参考能量计算段1 Q10 目标柱高
+ * @param adc 本帧原始能量
+ * @param ref 参考能量（>0）
+ * @return 目标柱高 Q10（0~1024，1024=满高）
+ * @note ratio=adc/ref；target_q10=min(1024, round(160×ratio + 240×ratio²))：
+ *       ratio=1 → 400（≈39.1%，保持近期平均高度）；ratio=1.5 → 780（≈76%）；
+ *       ratio≈1.76 → 1024 满高；低 ratio 按二次项收得更低，让强峰与弱拍拉开幅度。
+ *       先算 Q8 ratio 并限幅到 1024（4 倍参考），再算二次曲线，避免 32 位整数溢出。
+ */
+static uint16_t seg1_anim_agc_target(uint16_t adc, uint16_t ref)
+{
+    uint32_t ratio_q8;
+    uint32_t target_q10;
+
+    if (ref == 0u) {
+        return 0;
+    }
+    ratio_q8 = (uint32_t)adc * 256u / ref;
+    if (ratio_q8 > 1024u) {
+        ratio_q8 = 1024u;
+    }
+    target_q10 = ((uint32_t)SEG1_ANIM_AGC_LIN_COEF * ratio_q8 +
+                  (((uint32_t)SEG1_ANIM_AGC_QUAD_COEF * ratio_q8 * ratio_q8) >> 8) +
+                  128u) >>
+                 8;
+    if (target_q10 > 1024u) {
+        target_q10 = 1024u;
+    }
+    return (uint16_t)target_q10;
+}
+
+/**
+ * @brief 用有效能量帧更新段1 AGC 参考并生成目标 Q10
+ * @param adc 本帧原始能量（调用方已保证 adc>SEG1_ANIM_ADC_GATE）
+ * @note 首次/停发或连续无效满 SEG1_ANIM_AGC_RESET_MS 后，ref=adc（首帧约 39% 高）；
+ *       平时参考向 adc 慢跟（约 2s），adc/ref 偏离 0.75~1.35 倍时快跟（约 0.3s），
+ *       让音量突降后较快恢复可见、突升后参考也跟上而不长期顶满；目标曲线见
+ *       seg1_anim_agc_target()。系数按主机约 80ms/帧标定。
+ */
+static void seg1_anim_agc_feed(uint16_t adc)
+{
+    uint16_t ref;
+    uint16_t alpha_q8;
+    uint32_t ratio_q8;
+    int32_t delta;
+    int32_t step;
+    int32_t ref_i;
+
+    if (mid_energy_agc_ref == 0u ||
+        mid_music_idle_ms >= SEG1_ANIM_AGC_RESET_MS ||
+        mid_energy_silent_ms >= SEG1_ANIM_AGC_RESET_MS) {
+        mid_energy_agc_ref = adc;
+        mid_energy_target_q10 = seg1_anim_agc_target(adc, adc);
+        return;
+    }
+
+    ref = mid_energy_agc_ref;
+    ratio_q8 = (uint32_t)adc * 256u / ref;
+    if (ratio_q8 < SEG1_ANIM_AGC_FAST_LO_Q8 ||
+        ratio_q8 > SEG1_ANIM_AGC_FAST_HI_Q8) {
+        alpha_q8 = SEG1_ANIM_AGC_FAST_Q8;
+    } else {
+        alpha_q8 = SEG1_ANIM_AGC_SLOW_Q8;
+    }
+    delta = (int32_t)adc - (int32_t)ref;
+    step = delta * (int32_t)alpha_q8;
+    if (step >= 0) {
+        step = (step + 128) / 256;
+    } else {
+        step = (step - 128) / 256;
+    }
+    ref_i = (int32_t)ref + step;
+    if (ref_i < 1) {
+        ref_i = adc;
+    }
+    if (ref_i > 65535) {
+        ref_i = 65535;
+    }
+    ref = (uint16_t)ref_i;
+    mid_energy_agc_ref = ref;
+    mid_energy_target_q10 = seg1_anim_agc_target(adc, ref);
+}
+
+/**
+ * @brief 把能量帧原始能量写入段1 输入，更新 AGC 与旧档位、刷新熄灭计时
  *
  * 不放进 sound_handle() 的原因：当前 sound_handle() 只在灯开且 music_flag==1
  * 时更新段2 的音乐触发，情景模式/静态模式下整段不执行；段1 的能量频谱若等它
  * 就永远收不到数据。因此由 uart_a.c 收到能量帧（0x04）时直接调用本函数：原始 adc 写
- * mid_energy_adc（新七配色段1 线性映射用），再经 mid_music_feed() 刷新旧
+ * mid_energy_adc，并在 adc 高于门限时更新段1 AGC 参考/目标（mid_energy_target_q10），
+ * 再经 mid_music_feed() 刷新旧
  * mid_music_level（旧回退/日志用）。只有真正的能量帧会刷新
  * mid_music_idle_ms，idle 到 MID_MUSIC_TIMEOUT_MS 后段1 才按无能量熄灭，
  * 别的命令不会误刷新空闲计时。
  * @param adc 能量帧（0x04）的原始能量（16 位大端拼出的值，0~65535）
  * @note 旧档位仍输出 0~20（MID_GAIN_ADAPTIVE=1 时按峰值归一，否则查
- *       music_voice 表）；新七配色段1 的柱高只读 mid_energy_adc 原始值。
+ *       music_voice 表）；新七配色段1 的柱高只读 mid_energy_target_q10（由原始 adc 经 AGC 二次曲线生成）。
  */
 void mid_music_update(uint16_t adc)
 {
     uint8_t i;
 
     mid_dbg_adc = adc; /* 只给调试打印看，不影响换算 */
-    mid_energy_adc = adc; /* 新七配色段1 直接用原始能量做线性映射；同时保留旧档位给旧回退/日志 */
+    mid_energy_adc = adc; /* 最近一帧原始能量；新七配色段1 的 AGC/熄灭门限输入，同时保留旧档位给旧回退/日志 */
+
+    if (adc > SEG1_ANIM_ADC_GATE) {
+        seg1_anim_agc_feed(adc); /* 先按静音时长决定本次是否重新起步，再清零计数 */
+        mid_energy_silent_ms = 0;
+    } else {
+        mid_energy_target_q10 = 0;
+    }
 
     if (adc <= 10) /* 静音：按无声处理 */
     {

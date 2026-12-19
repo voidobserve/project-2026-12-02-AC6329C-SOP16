@@ -171,7 +171,7 @@ void aws_rgb_mode_update(uint8_t power_sw_flag);
     30000               /* 自动轮播间隔；到点后等段1全黑才真正切下一索引 */
 #define MID_HOLD_MS 100 /* 没有新能量超过这个时间就开始回落（不再定格） */
 
-/* 旧回退段1 的档位满格基准（新七配色不用本组宏，改用下面的 SEG1_ANIM_ADC_FULL）：
+/* 旧回退段1 的档位满格基准（新七配色不用本组宏，改用下面的 AGC 宏）：
    MID_GAIN_ADAPTIVE = 0  固定分档（默认），level 到 MID_SPEC_FULL_LEVEL 就满格
    MID_GAIN_ADAPTIVE = 1  自适应：按最近几秒的峰值归一，峰那一帧一定满格
    注意：自适应等于自动音量，小声也会满格；要"声音大灯才高"就保持 0 */
@@ -181,15 +181,28 @@ void aws_rgb_mode_update(uint8_t power_sw_flag);
 #define MID_ADC_FLOOR       200 /* 底噪门限，低于它按静音处理 */
 #define MID_PEAK_DECAY      512 /* 峰值每 10ms 衰减 1/512，约 3.5s 半衰 */
 #else
-#define MID_SPEC_FULL_LEVEL 12 /* 旧回退：level 12~20 满格；新七配色不用（见 SEG1_ANIM_ADC_FULL） */
+#define MID_SPEC_FULL_LEVEL 12 /* 旧回退：level 12~20 满格；新七配色不用（见 SEG1_ANIM_AGC_*） */
 #endif
 
-/* 新七配色段1 自己的能量映射/平滑（旧 5 款回退、段2 仍用上面的旧档位和映射，不受影响）。
-   依据 2026-12-19 实测日志：主机 0x04 约 80ms 一帧，活动时 adc 中位数约 4k、75% 分位约 9.4k、最大约 15.4k；
-   旧表 adc>=4173 就满格，导致一半以上活动样本顶满。改为原始值线性映射，满高定在 18000：
-   常见高能量落在 40%~85%，给更高的峰值留出顶部空间。 */
-#define SEG1_ANIM_ADC_FULL       18000u /* 新七配色满高原始能量；adc>=此值 target=1024 */
-#define SEG1_ANIM_ATTACK_STEP    128u   /* 每 10ms 向目标靠近 128/1024（约 12.5%），避免一帧顶满 */
+/* 新七配色段1 自己的能量自动增益（AGC）与平滑（旧 5 款回退、段2 仍用上面的旧档位和映射，不受影响）。
+   依据 2026-12-19 实测日志：主机 0x04 约 80ms 一帧；固定映射会随音量按比例塌下去，故设备端按
+   “近期有效能量参考 ref”归一：平时慢跟（约 2s），adc/ref 偏离 0.75~1.35 倍时快跟（约 0.3s）；
+   目标按略上凸的二次曲线：target=min(1024, 160×ratio+240×ratio²)，ratio=adc/ref；ratio=1 时 400（≈39.1%，
+   保持近期平均高度），ratio=1.5 时 780（≈76%），ratio≈1.76 时到 1024 满高——让强峰够得着 100%、
+   又不把普通起伏整体抬高。强峰（目标≥75%）再用快升，普通目标仍慢升。
+   adc<=SEG1_ANIM_ADC_GATE 视为无能量：不更新 ref、目标清 0，段1整段灭；连续无有效能量/停发约
+   SEG1_ANIM_AGC_RESET_MS 后清 ref，下次有效帧按新参考重新起步。 */
+#define SEG1_ANIM_ADC_GATE        16u   /* 原始能量底噪门限：adc<=此值按无能量（不驱动柱、不更新ref） */
+#define SEG1_ANIM_AGC_LIN_COEF    160u  /* 目标曲线一次项：160×ratio（输出 Q10；ratio=1 时 160） */
+#define SEG1_ANIM_AGC_QUAD_COEF   240u  /* 目标曲线二次项：240×ratio²；ratio=1 时合计 400≈39%，≈1.76 倍满高 */
+#define SEG1_ANIM_AGC_SLOW_Q8     10u   /* 平时参考跟踪 Q8/80ms帧（约10/256，τ≈2.0s） */
+#define SEG1_ANIM_AGC_FAST_Q8     60u   /* 大偏离时快跟 Q8/80ms帧（约60/256，τ≈0.3s） */
+#define SEG1_ANIM_AGC_FAST_LO_Q8  192u  /* 快跟下限：adc/ref < 0.75 */
+#define SEG1_ANIM_AGC_FAST_HI_Q8  346u  /* 快跟上限：adc/ref > 1.35 */
+#define SEG1_ANIM_AGC_RESET_MS    500u  /* 连续无有效能量/停发这么久后清 AGC 参考，下次有效帧重新起算 */
+#define SEG1_ANIM_ATTACK_STEP    128u   /* 普通目标上升：每 10ms 靠近 128/1024（约 12.5%），保持平滑 */
+#define SEG1_ANIM_ATTACK_FAST_FROM 768u /* 强峰快升门槛：目标≥768/1024（75%）才启用 */
+#define SEG1_ANIM_ATTACK_FAST_STEP 512u /* 强峰快升：每 10ms 靠近 512/1024（约 50%），约80ms一帧的峰值可冲到100% */
 #define SEG1_ANIM_RELEASE_STEP   160u   /* 每 10ms 向目标回落 160/1024（约 15.6%），停音/降能更快收回 */
 #define SEG1_ANIM_PEAK_DECAY_STEP 24u   /* 白峰每 10ms 回落 24/1024（原 9 太慢，随新回落一起加快） */
 
@@ -202,7 +215,10 @@ void aws_rgb_mode_update(uint8_t power_sw_flag);
 
 extern uint8_t mid_music_level;    /* 旧查表档位（0~20）；供旧回退、日志和熄灭判据，新七配色柱高不用它 */
 extern uint16_t mid_music_idle_ms; /* 距上一帧能量信号的 10ms 计数 */
-extern uint16_t mid_energy_adc;    /* 最近一帧原始能量；新七配色段1 按 SEG1_ANIM_ADC_FULL 线性映射 */
+extern uint16_t mid_energy_adc;    /* 最近一帧原始能量（每帧含0）；新七配色段1 的 AGC/熄灭门限输入 */
+extern uint16_t mid_energy_target_q10; /* 本帧有效能量经 AGC 算出的 Q10 目标（0~1024；无效帧=0） */
+extern uint16_t mid_energy_agc_ref;    /* AGC 参考能量（近期有效 adc 的慢/快平均；0=尚未建立） */
+extern uint16_t mid_energy_silent_ms;  /* 连续无有效能量的 10ms 计数（封顶 SEG1_ANIM_AGC_RESET_MS） */
 extern uint8_t mid_spectrum_i;     /* 当前动画索引：按 SEG1_ANIM_SCHEME_NUM 循环，旧回退按 MID_SPEC_STYLE_NUM 循环 */
 extern uint16_t mid_dbg_adc;  /* 最近一帧原始能量，仅调试打印用 */
 extern uint16_t mid_peak_adc; /* 自适应满格基准（MID_GAIN_ADAPTIVE=1 时用） */

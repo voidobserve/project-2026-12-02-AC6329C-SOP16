@@ -758,8 +758,8 @@ void uart_key_handle(uint8_t *buffer, uint32_t len)
             mid_music_update(music_adc);
 #if USER_DEBUG_LOG_ENABLE
             {
-                /* 能量帧调试：在 0x04 处理完成后每帧打印，带出旧档位和新单值目标，
-                   便于按真实 80ms 帧率核对映射/平滑/回落；调试时打开，平时关闭。 */
+                /* 能量帧调试：在 0x04 处理完成后每帧打印，带出旧档位、AGC 参考和新目标，
+                   便于按真实 80ms 帧率核对 AGC/平滑/回落；调试时打开，平时关闭。 */
                 static uint32_t dbg_energy_cnt = 0;
                 uint16_t target_q10;
 
@@ -767,9 +767,8 @@ void uart_key_handle(uint8_t *buffer, uint32_t len)
                 /* 能量帧的 hi 字节不固定，传 flags=0 只打印原始帧，避免被误标 UNKNOW CMD */
                 uart_buffer_print("UART_RX_0x04", buffer, len, 0);
 #if USER_SEG1_ANIM_ENABLE
-                /* 新七配色：原始 adc 线性映射；旧档位 level 只作日志/旧回退对照 */
-                target_q10 = (uint16_t)(((uint32_t)music_adc * 1024u) /
-                                        SEG1_ANIM_ADC_FULL);
+                /* 新七配色：AGC 目标由 mid_music_update() 算好；旧档位 level 只作日志/旧回退对照 */
+                target_q10 = mid_energy_target_q10;
 #else
                 target_q10 = (uint16_t)(((uint32_t)mid_music_level * 1024u) /
                                         MID_SPEC_FULL_LEVEL);
@@ -778,9 +777,10 @@ void uart_key_handle(uint8_t *buffer, uint32_t len)
                     target_q10 = 1024u;
                 }
                 USER_DEBUG_PRINTF(
-                    "UART_0x04 n=%u adc=%u level=%u target=%u len=%u\n",
+                    "UART_0x04 n=%u adc=%u level=%u ref=%u target=%u len=%u\n",
                     (unsigned)dbg_energy_cnt, (unsigned)music_adc,
-                    (unsigned)mid_music_level, (unsigned)target_q10,
+                    (unsigned)mid_music_level, (unsigned)mid_energy_agc_ref,
+                    (unsigned)target_q10,
                     (unsigned)len);
             }
 #endif
