@@ -8,15 +8,19 @@
  * ============================================================================ */
 
 // 基础函数
+/* 本地 ADC 麦克风路径当前未使用（声控改由主控能量帧驱动），声明与实现
+ * 一起收起备用；恢复时同步取消本处及 led_strip_voice.c 对应 #if 0。 */
 #if 0
 int mic_adc_init(void);
 u16 check_mic_adc(void);
 #endif
 u8 get_sound_result(void);
+/* 旧流星触发读取接口当前无调用，声明与实现一起收起备用；恢复时同步取消
+ * 本处及 led_strip_voice.c 对应 #if 0。 */
 #if 0
 u8 get_meteor_result(void);
 #endif
-u8 sound_handle(void);
+uint8_t sound_handle(void);
 
 // 新增高级频谱算法接口函数
 #if USE_ADVANCED_SPECTRUM_ALGORITHM || defined(__cplusplus)

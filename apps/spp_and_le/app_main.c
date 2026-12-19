@@ -278,7 +278,7 @@ extern u8 color_ctrl_f;
 extern volatile u8 enable_pair;
 
 u16 dingshi_cnt = 0;
-u16 pair_cnt = 0;
+uint16_t pair_cnt = 0;
 
 void _5s_close(void)
 {
@@ -306,7 +306,7 @@ void main_while(void *priv)
 {
     meteor_period_sub(); //流星周期控制
     _5s_close();
-    mid_music_tick(); //2110：中间段频谱的能量空闲计时（500ms 无帧则全黑）
+    mid_music_tick(); //2110：段1 能量空闲/30s 索引切换计时（旧回退超时清黑；七配色频谱仅暗态时切换）
 
 }
 

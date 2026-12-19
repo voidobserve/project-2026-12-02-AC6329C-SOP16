@@ -23,8 +23,8 @@ u32 RF433_CODE2 = 0xFFFFFFFE;
 
 extern sys_cb_t sys_cb;
 
-extern void fb_rf433_key_value(u8 key_vv);
-extern void fb_pair_state(u8 key_vv);
+extern void fb_rf433_key_value(uint8_t key_vv);
+extern void fb_pair_state(uint8_t key_vv);
 
 #define long_press 0x1 // 长按：键值按位或 0x01
 #define hold_press 0x2 // 持续按：键值按位或 0x02
@@ -32,6 +32,10 @@ extern void fb_pair_state(u8 key_vv);
 volatile u8 enable_pair = 0;
 volatile u8 pair_index = 0;
 
+/* 旧版 433 按键计数/配对实现：已由 rf433_key_event_deal() 的事件处理取代，当前
+ * 无调用，仅保留作历史参考。它依赖的 T0/T1 计数已停用、rf_key_get() 已删除；
+ * 若要恢复，需先补回这些依赖，或把逻辑迁到 rf433_key_event_deal()，不要只取消
+ * #if 0。 */
 #if 0
 void rf433_handle(struct sys_event *event)
 {
@@ -114,7 +118,9 @@ void rf433_key_event_deal(struct sys_event *event)
     if (event->u.key.type != KEY_DRIVER_TYPE_RF433)
         return; // 只处理 433 按键事件
 
-    /* 配对窗口：命中配对键后写入当前槽，上报配对成功（0x05 0x12），再轮换槽位 */
+    /* 配对窗口：命中配对键后写入当前槽（RF433_CODE / RF433_CODE2），上报配对
+     * 成功（0x05 0x12），再轮换槽位；save_user_data_area3() 只置延迟落盘计数，
+     * 两个配对码由 save_flash.c 独立存 VM key 45（升级默认覆盖不写配对区）。 */
     if (enable_pair) {
         if (key_value == RF_PAIR_KEY_VALUE) {
             if (pair_index == 1) {

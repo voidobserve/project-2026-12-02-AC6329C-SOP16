@@ -14,8 +14,9 @@
 #define SPECTRUM_DEBUG_OUTPUT  0 // 1=启用调试输出, 0=关闭调试输出
 
 u8 sound_trg;
+/* 旧流星触发标志：当前无写入点、无调用（get_meteor_result() 同步收起），
+ * 保留备用；恢复时连同 get_meteor_result()、其声明与触发调用链一起接回。 */
 #if 0
-// 旧流星触发接口：当前无写入点、无调用，保留备用
 u8 meteor_trg;
 #endif
 
@@ -94,7 +95,9 @@ static const u16 advanced_music_voice[24] = {
 
 /*********************************mic脚IO口初始化***************************************************************/
 
-/* 本地 ADC 麦克风路径：当前声控由 UART 能量帧驱动，本路径无调用，保留备用 */
+/* 本地 ADC 麦克风路径：当前声控由主控能量帧（0x04）驱动，这里无调用，保留备用。
+ * 若改回本地麦克风采样，需取消本块及 led_strip_voice.h 中对应声明的 #if 0，
+ * 接上 mic_adc_init() 的初始化与 check_mic_adc() 的采样调用，勿只取消本块。 */
 #if 0
 int mic_adc_init(void)
 {
@@ -125,6 +128,8 @@ u8 get_sound_result(void)
     return p_trg;
 }
 
+/* 旧流星触发读取接口：当前无调用，与 meteor_trg 一起收起备用；恢复时连同
+ * meteor_trg、函数声明和触发调用链一起接回。 */
 #if 0
 u8 get_meteor_result(void)
 {
@@ -137,7 +142,7 @@ u8 get_meteor_result(void)
 #endif
 
 void set_music_fs_trg(u8 p);
-extern u16 get_music_adc(void);
+extern uint16_t get_music_adc(void);
 extern u8 music_flag;
 
 /* ============================================================================
@@ -557,7 +562,8 @@ static void advanced_color_mapping(u8 level, u8 peak_factor)
 
 /* ============================================================================
  * 原始音乐频谱算法（USE_ADVANCED_SPECTRUM_ALGORITHM=0 时默认使用；
- * 中间段频谱也查这张表）
+ * 段2 音乐触发和段1（中间段）能量换算都查这张表，段1 仅固定分档
+ * MID_GAIN_ADAPTIVE=0 时用）
  * ============================================================================ */
 
 // 原始音量映射表
@@ -613,17 +619,22 @@ u16 music_voice[21] = {
 
 u8 close_music = 0;
 
-/* ============================================================================
- * MT2110：把能量帧（0x04）送来的原始能量换算成 0~20 档，喂给中间段频谱
+/**
+ * @brief 把能量帧原始能量换算成档位并刷新段1（中间段）频谱
  *
- * 和下面的 sound_handle() 解耦的原因：sound_handle() 被 music_flag 门控，
- * 情景模式/静态模式下 music_flag=0，整段不执行，中间段就永远收不到数据。
- * 所以这里单独成函数，由 uart_a.c 收到能量帧（0x04）时直接调用（只认真正的
- * 能量帧，别的命令不会刷新空闲计时，500ms 超时才有效）。
- * ============================================================================ */
-void mid_music_update(u16 adc)
+ * 不放进 sound_handle() 的原因：当前 sound_handle() 只在灯开且 music_flag==1
+ * 时更新段2 的音乐触发，情景模式/静态模式下整段不执行；段1 的能量频谱若等它
+ * 就永远收不到数据。因此由 uart_a.c 收到能量帧（0x04）时直接调用本函数，再经
+ * mid_music_feed() 刷新 mid_music_level。只有真正的能量帧会刷新
+ * mid_music_idle_ms，idle 到 MID_MUSIC_TIMEOUT_MS 后段1 才按无能量熄灭，
+ * 别的命令不会误刷新空闲计时。
+ * @param adc 能量帧（0x04）的原始能量（16 位大端拼出的值，0~65535）
+ * @note 输出 0~20 档；MID_GAIN_ADAPTIVE=1 时按峰值归一到 0~20，否则查
+ *       music_voice 表。
+ */
+void mid_music_update(uint16_t adc)
 {
-    u8 i;
+    uint8_t i;
 
     mid_dbg_adc = adc; /* 只给调试打印看，不影响换算 */
 
@@ -662,14 +673,18 @@ void mid_music_update(u16 adc)
  * ============================================================================ */
 
 /**
- * @brief 音乐频谱处理主函数
- * @return 处理状态
- * @note 支持新旧算法切换，通过宏USE_ADVANCED_SPECTRUM_ALGORITHM控制
+ * @brief 按选定算法刷新段2 音乐触发的档位与颜色
+ *
+ * 仅当段1 或段2 幻彩开启且 music_flag==1 时执行；否则只重置算法初始化标志，
+ * 等下次满足条件重新初始化。段1 的能量频谱不走本函数，由 uart_a.c 收到
+ * 能量帧（0x04）时调用 mid_music_update() 直接驱动。
+ * @return 固定返回 0，调用方不依赖返回值
+ * @note 算法由 USE_AUDIO_REACTIVE_LIB、USE_ADVANCED_SPECTRUM_ALGORITHM 宏选择；
+ *       两者都为 0 时用原始阈值表 music_voice。
  */
-
-u8 sound_handle(void)
+uint8_t sound_handle(void)
 {
-    u16 adc;
+    uint16_t adc;
     u8 i;
     static u8 algorithm_initialized = 0;
 

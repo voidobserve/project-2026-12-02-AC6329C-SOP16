@@ -158,15 +158,17 @@ void ls_set_colors(uint8_t n, color_t *c);
 
 void aws_rgb_mode_update(uint8_t power_sw_flag);
 
-/************************************************** MT2110：中间段（段1）频谱 *****************************************************/
+/************************************************** MT2110：段1 频谱/动画 *****************************************************/
 /*
- * 2100 的"音乐模式"会把段1、段2 一起挂频谱；2110 把中间段独立出来，只有这 5 款，
- * 与情景的 14 档互不影响。详见 ws2812fx_effect.c 末尾的 mid_spectrum_effect()。
+ * 2100 的"音乐模式"会把段1、段2 一起挂频谱；2110 把段1独立出来：默认七套配色方案
+ * （索引 0~6），关闭 USER_SEG1_ANIM_ENABLE 时回退本文件旧 5 款，
+ * 与段2 情景的 14 档互不影响。旧 5 款本体见 ws2812fx_effect.c 末尾的 mid_spectrum_effect()。
  */
-#define MID_SPEC_STYLE_NUM   5   /* 方案一~方案五 */
+#define MID_SPEC_STYLE_NUM   5   /* 旧回退款式数（USER_SEG1_ANIM_ENABLE=0 时使用） */
+#define SEG1_ANIM_SCHEME_NUM 7   /* 七套纯色配色数 = 动画索引数量（顺序同七套配色表） */
 #define MID_MUSIC_TIMEOUT_MS 500 /* 超过这个时间没有能量帧就整段全黑 */
 #define MID_SPEC_ROTATE_MS                                                     \
-    30000               /* 自动轮播间隔；到点后等频谱段全黑才真正换款 */
+    30000               /* 自动轮播间隔；到点后等段1全黑才真正切下一索引 */
 #define MID_HOLD_MS 100 /* 没有新能量超过这个时间就开始回落（不再定格） */
 
 /* 满格基准：
@@ -182,27 +184,34 @@ void aws_rgb_mode_update(uint8_t power_sw_flag);
 #define MID_SPEC_FULL_LEVEL 12 /* 固定：level 12~20 都满格（日志实测推荐值） */
 #endif
 
-/* 柱子按多少颗映射：与板级 USER_WS2812_SEGMENT_1_LEN 保持一致（当前 80，旧备用频谱用）。
-   段长决定“写多少颗”，这里决定“柱高映射到多少颗”；两者一致时整条短灯都能涨柱。
-   改段1 颗数时同步改这里（板级宏与文档也要同步）。 */
+/* 旧回退频谱的柱高映射上限：须与板级 USER_WS2812_SEGMENT_1_LEN 一致；改段1 颗数时同步。
+   段长决定“写多少颗”，这里决定“柱高映射到多少颗”，两者一致时整条段1都能涨柱。
+   七配色频谱动画使用固定的 10 列映射（seg1_anim_col_h/base），不直接使用本宏。 */
 #define MID_SPEC_BAR_LEN 80
-/* 柱子至少这么高才画白色峰值点：太矮时一颗白点浮在顶上，低能量时整段看着发白 */
+/* 旧回退频谱专用：柱子至少这么高才画白色峰值点；新七配色白峰为独立单点，不受此阈值限制 */
 #define MID_SPEC_PEAK_MIN_H 6
 
-extern u8 mid_music_level; /* 0~20 档，能量帧（0x04）换算后的档位 */
-extern u16 mid_music_idle_ms; /* 距上一帧能量信号的 10ms 计数 */
-extern u8 mid_spectrum_i;     /* 当前频谱款式 0~4 */
+extern uint8_t mid_music_level;    /* 能量帧（0x04）换算后的档位（0~20；达到满格基准即满高） */
+extern uint16_t mid_music_idle_ms; /* 距上一帧能量信号的 10ms 计数 */
+extern uint8_t mid_spectrum_i;     /* 当前动画索引：按 SEG1_ANIM_SCHEME_NUM 循环，旧回退按 MID_SPEC_STYLE_NUM 循环 */
 extern uint16_t mid_dbg_adc;  /* 最近一帧原始能量，仅调试打印用 */
 extern uint16_t mid_peak_adc; /* 自适应满格基准（MID_GAIN_ADAPTIVE=1 时用） */
 
-void mid_music_feed(u8 level); /* 收到能量帧时调用，刷新档位并清空闲计数 */
+void mid_music_feed(uint8_t level); /* 收到能量帧时调用，刷新档位并清空闲计数 */
 void mid_music_update(
-    u16 adc); /* 能量帧（0x04）原始能量 → 0~20 档 → feed（led_strip_voice.c） */
+    uint16_t adc); /* 能量帧（0x04）原始能量 → 0~20 档 → feed（led_strip_voice.c） */
 void mid_music_tick(void);          /* 10ms 节拍里累加空闲时间 */
-void mid_spectrum_style_next(void); /* 切下一款（短灯换款命令 0x05 0x09） */
-u8 mid_spectrum_get_style(void);
-u16 mid_spectrum_effect(void);  /* 段1 的效果函数本体 */
+void mid_spectrum_style_next(void); /* 切下一索引（段1命令 0x05 0x09；7配色 / 旧回退5款） */
+uint8_t mid_spectrum_get_style(void);
+uint16_t mid_spectrum_effect(void); /* 段1 的效果函数本体 */
 void mid_spectrum_attach(void); /* 把段1 挂成频谱（每次装配效果后调用） */
+
+/**
+ * @brief 七配色频谱动画是否整段熄灭
+ * @return 1=已整段清0；0=有能量正在显示
+ * @note 供 mid_music_tick() 的 30s 自动切换索引判断；仅 七配色频谱动画开关=1 时实现。
+ */
+uint8_t seg1_anim_is_dark(void);
 
 /* 段1 单灯索引诊断模式（仅 USER_SEG1_ORDER_TEST_ENABLE=1 时编译，由 app_main 调用） */
 void seg1_order_test_begin(void);
@@ -215,8 +224,8 @@ void user_ex_white_light_set_level(uint32_t level);
 uint8_t user_ex_white_light_get_power(void);
 uint32_t user_ex_white_light_get_level(void);
 
-void uart_update_current_white_light_level(u8 level);
-void uart_update_current_white_light_power(u8 power);
+void uart_update_current_white_light_level(uint8_t level);
+void uart_update_current_white_light_power(uint8_t power);
 /************************************************** 白光灯覆盖WS2812灯带 *****************************************************/
 
 #endif

@@ -25,7 +25,7 @@ static void seg_set_pixel_rgbw(uint16_t off, uint8_t r, uint8_t g, uint8_t b,
         WS2812FX_setPixelColor_rgbw(_seg->start + off, r, g, b, w);
 }
 
-/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+/* 当前未调度，保留备用；需要时移除本块 #if 0 并确认调用入口、段长/依赖已满足。 */
 #if 0
 void clean_step(void)
 {
@@ -206,7 +206,7 @@ uint16_t WS2812FX_mode_multi_back_same(void)
 在每一个LED颜色随机。并且淡出，淡入
 Cycle a rainbow on each LED
  */
-/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+/* 当前未调度，保留备用；需要时移除本块 #if 0 并确认调用入口、段长/依赖已满足。 */
 #if 0
 uint16_t WS2812FX_mode_fade_each_led(void)
 {
@@ -228,7 +228,7 @@ uint16_t WS2812FX_mode_fade_each_led(void)
 // SIZE_OPTION：决定颜色块大小
 // IS_REVERSE:0 反向流水 ；1正向流水，WS2812FX_setOptions(REVERSE)来设置
 
-/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+/* 当前未调度，保留备用；需要时移除本块 #if 0 并确认调用入口、段长/依赖已满足。 */
 #if 0
 uint16_t WS2812FX_mode_single_block_scan(void)
 {
@@ -551,7 +551,7 @@ uint16_t WS2812FX_mode_mutil_twihkle(void)
 }
 
 // 多种颜色跳变
-/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+/* 当前未调度，保留备用；需要时移除本块 #if 0 并确认调用入口、段长/依赖已满足。 */
 #if 0
 uint16_t WS2812FX_mutil_c_jump(void)
 {
@@ -811,7 +811,7 @@ uint16_t rgbw_mutil_c_gradual(void)
 // rgb通道呼吸
 // 按照用户需求，亮5秒，灭3秒。这个时间为最小时间单位，进行调节
 // 整体呼吸，亮-》灭-》亮
-/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+/* 当前未调度，保留备用；需要时移除本块 #if 0 并确认调用入口、段长/依赖已满足。 */
 #if 0
 uint16_t breath_rgb(void)
 {
@@ -907,7 +907,7 @@ void set_music_fs_trg(u8 p)
 //------------------------------------------七彩声控效果
 extern u8 get_sound_result(void);
 // 渐变，触发变色
-/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+/* 当前未调度，保留备用；需要时移除本块 #if 0 并确认调用入口、段长/依赖已满足。 */
 #if 0
 uint16_t fc_music_gradual(void)
 {
@@ -1063,7 +1063,7 @@ uint16_t music_energy(void)
     return (sp_en);
 }
 
-/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+/* 当前未调度，保留备用；需要时移除本块 #if 0 并确认调用入口、段长/依赖已满足。 */
 #if 0
 uint16_t music_star_sp;
 // 采集声音的ADC值
@@ -1923,8 +1923,8 @@ uint16_t multi_dot_running(void)
 #endif /* multi_dot_running 死代码屏蔽结束 */
 
 /* 跑马前景色换色节拍：每隔多少帧切换一次前景色。
-   两段(中间77/两边84)都用公共帧计数器 counter_mode_call 推导前景色索引，
-   与各自段长无关，保证中间与两边同步换色。 */
+   段1/段2 都用公共帧计数器 counter_mode_call 推导前景色索引，
+   与各自段长无关，保证两段同步换色。 */
 #define DOT_RUNNING_COLOR_HOLD_FRAMES 15
 
 uint16_t led_scene_dot_running1(void)
@@ -2004,7 +2004,7 @@ uint16_t led_scene_dot_running2(void)
     _seg_rt->rgbw_counter_mode_step =
         (_seg_rt->rgbw_counter_mode_step + 1) % _seg_len;
 
-    /* 用公共帧计数器决定前景色, 保证与段1(中间)同步换色 */
+    /* 用公共帧计数器决定前景色，保证与段1同步换色 */
     _seg_rt->aux_param2_ex = (uint16_t)((_seg_rt->counter_mode_call /
                                          DOT_RUNNING_COLOR_HOLD_FRAMES) %
                                         (_seg->c_n - 1));
@@ -2013,7 +2013,7 @@ uint16_t led_scene_dot_running2(void)
 }
 
 //奥维斯的三个客制效果 10个灯，3个灯跑动
-/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+/* 当前未调度，保留备用；需要时移除本块 #if 0 并确认调用入口、段长/依赖已满足。 */
 #if 0
 uint16_t led_scene_dot_running(void)
 {
@@ -2554,7 +2554,7 @@ uint16_t gradual_meteor(void)
 /*
  * Random flickering.
  */
-/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+/* 当前未调度，保留备用；需要时移除本块 #if 0 并确认调用入口、段长/依赖已满足。 */
 #if 0
 uint16_t WS2812FX_mode_fire_flicker(void)
 {
@@ -2581,7 +2581,7 @@ uint16_t WS2812FX_mode_fire_flicker_intense(void)
 /*
  * Random colored firework sparks.
  */
-/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+/* 当前未调度，保留备用；需要时移除本块 #if 0 并确认调用入口、段长/依赖已满足。 */
 #if 0
 uint16_t WS2812FX_mode_fireworks_random(void)
 {
@@ -2604,7 +2604,7 @@ uint16_t WS2812FX_mode_fireworks(void)
 /*
  * Firing comets from one end.
  */
-/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+/* 当前未调度，保留备用；需要时移除本块 #if 0 并确认调用入口、段长/依赖已满足。 */
 #if 0
 uint16_t WS2812FX_mode_comet(void)
 {
@@ -2703,7 +2703,7 @@ uint16_t WS2812FX_mode_larson_scanner(void)
 /*
  * Random colored pixels running.
  */
-/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+/* 当前未调度，保留备用；需要时移除本块 #if 0 并确认调用入口、段长/依赖已满足。 */
 #if 0
 uint16_t WS2812FX_mode_running_random(void)
 {
@@ -2884,7 +2884,7 @@ uint16_t WS2812FX_mode_multi_strobe(void)
  * Blinks one LED at a time.
  * Inspired by www.tweaking4all.com/hardware/arduino/arduino-led-strip-effects/
  */
-/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+/* 当前未调度，保留备用；需要时移除本块 #if 0 并确认调用入口、段长/依赖已满足。 */
 #if 0
 uint16_t WS2812FX_mode_sparkle(void)
 {
@@ -3004,7 +3004,7 @@ uint16_t WS2812FX_mode_running_lights(void)
 }
 
 //客制效果
-/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+/* 当前未调度，保留备用；需要时移除本块 #if 0 并确认调用入口、段长/依赖已满足。 */
 #if 0
 uint16_t led_scene_running_lights(void)
 {
@@ -3047,7 +3047,7 @@ uint16_t led_scene_running_lights(void)
 /*
  * Tricolor chase mode
  */
-/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+/* 当前未调度，保留备用；需要时移除本块 #if 0 并确认调用入口、段长/依赖已满足。 */
 #if 0
 uint16_t WS2812FX_mode_tricolor_chase(void)
 {
@@ -3098,7 +3098,7 @@ uint16_t WS2812FX_mode_rainbow_cycle(void)
  * Cycles all LEDs at once through a rainbow.
  整体渐变
  */
-/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+/* 当前未调度，保留备用；需要时移除本块 #if 0 并确认调用入口、段长/依赖已满足。 */
 #if 0
 uint16_t WS2812FX_mode_rainbow(void)
 {
@@ -3242,7 +3242,7 @@ uint16_t WS2812FX_mutil_breath(void)
  * to new random colors.
  * 每次以随机颜色变换所有LED
  */
-/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+/* 当前未调度，保留备用；需要时移除本块 #if 0 并确认调用入口、段长/依赖已满足。 */
 #if 0
 uint16_t WS2812FX_mode_multi_dynamic(void)
 {
@@ -3398,7 +3398,7 @@ uint16_t WS2812FX_mode_static(void)
 }
 
 // 提示效果,白光闪烁
-/* 当前未使用动画/效果，保留备用（见 HEAD 3e63ac4 审计）。 */
+/* 当前未调度，保留备用；需要时移除本块 #if 0 并确认调用入口、段长/依赖已满足。 */
 #if 0
 uint16_t white_tips(void)
 {
@@ -3862,13 +3862,13 @@ uint16_t f_longmeteor_signle_blink(void)
 }
 
 /* ============================================================================
- * MT2110：中间段（段1，80 颗）旧 5 款频谱（仅 USER_SEG1_HTML_SPECTRUM_ENABLE=0 回退；默认是 HTML 频谱动画）
+ * MT2110：段1（颗数由 USER_WS2812_SEGMENT_1_LEN 决定）旧 5 款频谱（仅 USER_SEG1_ANIM_ENABLE=0 回退；默认是七配色频谱动画）
  *
- * 与 2100 的区别：2100 的"音乐模式"把段1、段2 一起挂频谱；2110 把中间段独立出来，
+ * 与 2100 的区别：2100 的"音乐模式"把段1、段2 一起挂频谱；2110 把段1独立出来，
  * 旧回退时段1 固定跑这里，段2 仍然跑情景的 14 档。因此必须是**段1 专用状态** mid_anim，
  * 不能复用本文件里的 m_fs / m_fs2（那两份是段2 音乐模式在用的）。
  *
- * 款式（mid_spectrum_i，上电默认 0；由灯控命令（0x05）的短灯频谱下一款（0x09）
+ * 款式（mid_spectrum_i，上电默认 0；由灯控命令（0x05）的段1频谱下一款（0x09）
  * 子命令切换）：
  *   0  方案一 彩虹柱（黑底，带峰值光点）
  *   1  方案二 彩虹柱（深灰底）
@@ -3888,9 +3888,9 @@ uint16_t f_longmeteor_signle_blink(void)
 #define MID_SPEC_GRAY     0x101010 /* 方案二的深灰底色 */
 #define MID_DBG_PERIOD_MS 200 /* 频谱调试打印间隔（10ms 帧计数），别每帧打 */
 
-u8 mid_music_level = 0;    /* 0~20 档，0 表示没有有效能量 */
-u16 mid_music_idle_ms = 0; /* 距上一帧能量信号的时间，10ms 递增 */
-u8 mid_spectrum_i = 0;     /* 当前频谱款式 0~4 */
+uint8_t mid_music_level = 0;    /* 0~20 档，0 表示没有有效能量 */
+uint16_t mid_music_idle_ms = 0; /* 距上一帧能量信号的时间，10ms 递增 */
+uint8_t mid_spectrum_i = 0;     /* 当前动画索引：默认 0~6（7 配色）/ 旧回退 0~4（5 款） */
 uint16_t mid_dbg_adc =
     0; /* 最近一帧原始能量值，仅调试打印用（mid_music_update 写入） */
 
@@ -3910,12 +3910,17 @@ static struct
     u16 step;    /* 彩虹颜色滚动相位 */
 } mid_anim;
 
-void mid_music_feed(u8 level)
+void mid_music_feed(uint8_t level)
 {
     mid_music_level = level;
     mid_music_idle_ms = 0;
 }
 
+/**
+ * @brief 段1 能量空闲/30s 自动切换索引的 10ms 计时
+ * @note 旧回退：超时或档位0且柱高退到0后换款；默认：段1整段熄灭（seg1_anim_is_dark）后才换索引。
+ *       整机关灯时计时清零，重新开灯从头计，避免一开机就赶上切换点。
+ */
 void mid_music_tick(void)
 {
     if (mid_music_idle_ms < 60000)
@@ -3941,26 +3946,44 @@ void mid_music_tick(void)
             mid_spec_rotate_pend = 1;
     }
 
-    /* 只在频谱段全黑时换款：超时清黑，或档位为 0 且柱高已退到 0 */
+    /* 只在段1 全黑时换索引：默认 段1 无能量/超时整段清空后才切；旧回退沿用原判据 */
+#if USER_SEG1_ANIM_ENABLE
+    if (mid_spec_rotate_pend && seg1_anim_is_dark()) {
+#else
     if (mid_spec_rotate_pend &&
         (mid_music_idle_ms >= MID_MUSIC_TIMEOUT_MS ||
          (mid_music_level == 0 && mid_anim.c_pos == 0))) {
+#endif
         mid_spec_rotate_pend = 0;
         mid_spec_rotate_ms = 0;
         mid_spectrum_style_next();
     }
 }
 
-u8 mid_spectrum_get_style(void)
+/**
+ * @brief 读取当前段1动画索引
+ * @return 当前 mid_spectrum_i（配色索引 / 旧回退款式索引）
+ */
+uint8_t mid_spectrum_get_style(void)
 {
     return mid_spectrum_i;
 }
 
+/**
+ * @brief 段1切下一动画索引并复位切换计时
+ * @note 默认按 SEG1_ANIM_SCHEME_NUM 循环配色；旧回退按 MID_SPEC_STYLE_NUM 循环款式；
+ *       手动换款后清除30s计时/等待标志，避免刚选完就被自动轮播覆盖。
+ */
 void mid_spectrum_style_next(void)
 {
     mid_spectrum_i++;
+#if USER_SEG1_ANIM_ENABLE
+    if (mid_spectrum_i >= SEG1_ANIM_SCHEME_NUM)
+        mid_spectrum_i = 0;
+#else
     if (mid_spectrum_i >= MID_SPEC_STYLE_NUM)
         mid_spectrum_i = 0;
+#endif
 
     mid_anim.c_pos = 0;
     mid_anim.top_pos = 0;
@@ -3968,7 +3991,7 @@ void mid_spectrum_style_next(void)
     mid_anim.peak_sp = 0;
     mid_anim.step = 0;
 
-    /* 手动换款后重新计时，避免刚选完就被自动轮播覆盖 */
+    /* 手动切索引后重新计时，避免刚选完就被自动轮播覆盖 */
     mid_spec_rotate_ms = 0;
     mid_spec_rotate_pend = 0;
 
@@ -3977,8 +4000,8 @@ void mid_spectrum_style_next(void)
 #endif
 }
 
-/* 旧频谱显示长度：段1 当前 80 颗，与 MID_SPEC_BAR_LEN（80）一致，柱子按 80 颗映射；
-   若以后段长调大，多出来的坑位只是黑着，不影响观感 */
+/* 旧回退显示长度：取段长与 MID_SPEC_BAR_LEN 的较小值（柱高映射上限），柱子按该长度映射；
+   两者都对应板级 USER_WS2812_SEGMENT_1_LEN，改段长时同步；七配色频谱动画不走本函数。 */
 static uint16_t mid_bar_len(void)
 {
     return (_seg_len < MID_SPEC_BAR_LEN) ? _seg_len : MID_SPEC_BAR_LEN;
@@ -4034,7 +4057,7 @@ static void mid_spec_peak(void)
 }
 
 /* 方案一 / 方案二：彩虹柱，bg 决定底色（黑底 / 深灰底）
-   注意：灰底只在"有柱子"时才铺。没有柱子还铺灰底，整段 80 颗会全亮，
+   注意：灰底只在"有柱子"时才铺。没有柱子还铺灰底，整段会全亮，
    看起来像"音乐停了灯全亮"，而且播放时的柱高也看不出来。 */
 static void mid_spec_rainbow(u32 bg)
 {
@@ -4147,8 +4170,8 @@ static void mid_dbg_dump(uint8_t target)
     ms = 0;
 
     /* 顺带体检整条缓冲：n = 非黑像素数，hi = 最靠后的非黑像素。
-       段1 占 1..80、段2 从 81 起：hi<=80 -> 残留还在段1（清了没送出去）；
-       hi>=81 -> 残留其实在段2（两侧） */
+       以段1末颗为界：hi 落在段1内 -> 残留还在段1（清了没送出去）；
+       hi 落在段2内 -> 残留其实在段2 */
     px = Adafruit_NeoPixel_getPixels();
     for (i = 0; i < fc_effect.led_num; i++) {
         if (px[i * 3] | px[i * 3 + 1] | px[i * 3 + 2]) {
@@ -4167,7 +4190,7 @@ static void mid_dbg_dump(uint8_t target)
 #endif
 
 /* 段1 的效果函数：没有能量信号超过 MID_MUSIC_TIMEOUT_MS（500ms）时整段全黑 */
-u16 mid_spectrum_effect(void)
+uint16_t mid_spectrum_effect(void)
 {
     u8 target;
 

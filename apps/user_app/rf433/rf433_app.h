@@ -3,8 +3,9 @@
 
 //黑色遥控，FFFF
 //开启或关闭ble功能
+/* 旧遥控/电机/17键流星键值码表：当前无引用，仅保留作协议参考；恢复旧遥控
+ * 支持时先按当前键值约定核对，再取消本段 #if 0 并接入键值分发。 */
 #if 0
-/* 旧遥控/电机/17键流星键值码表：当前无引用，保留作协议参考 */
 #define RFKEY_SPEED_PLUS 0xC0
 #define RFKEY_SPEED_SUB  0x20
 #define RFKEY_MODE_ADD   0x40

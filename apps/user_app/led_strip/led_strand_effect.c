@@ -3,8 +3,8 @@
  * @brief   MT2110 灯效业务层：情景/音乐/静态、开关、段装配、开机动画
  * @depend  WS2812FX、ws2812fx_effect、uart_a（串口命令与上报）、save_flash
  *
- * 段1（短灯 80 颗，10 列拱形蛇形绕线）默认跑客户 HTML 频谱（可用宏回退旧频谱），
- * 段2（长灯 84 颗）跑 14 档情景/音乐；
+ * 段1（LEDC0）默认跑七配色频谱（可用宏回退旧频谱），段2（LEDC1）跑 14 档情景/音乐；
+ * 两段灯珠数分别由板级 USER_WS2812_SEGMENT_1_LEN/2_LEN 决定，本文件不写死颗数。
  * 主控命令与帧格式见 uart_a.c 和 docs/reference/串口协议.md。
  */
 #include "system/includes.h"
@@ -116,8 +116,8 @@ void fc_data_init(void)
  * 上电固定灯点数：灯带长度由板级配置的物理灯数决定，不跟随VM里保存的值。
  *
  * 无线升级会保留VM区（lib_update_config.c: support_vm_data_keep = 1），
- * VM 里的 led_num/led_num_max 是旧固件写的：旧固件按 1+28+84=113 或 1+30+84=115 存，
- * 升级到当前 1+80+84=165 后仍按旧值初始化，WS2812FX/NeoPixel 的 numLEDs 就比实际灯数小，
+ * VM 里的 led_num/led_num_max 是旧固件写的：旧固件的段长/总灯数可能与当前板级配置
+ * FC_LED_NUM_MAX 不同；升级后若仍按旧值初始化，WS2812FX/NeoPixel 的 numLEDs 就会比当前配置小，
  * 末尾灯珠的写操作被库直接丢弃（现象：最长那路最后几颗不亮，USB 整片下载后正常）。
  */
 void fc_led_num_fix(void)
@@ -2380,8 +2380,8 @@ void music_effect(void)
     if (p2 == NULL)
         p2 = p;
 
-    /* 2110：段1（中间 80 颗）由段1专用效果（默认客户 HTML 频谱，可回退旧频谱）接管，不再由音乐模式接管。
-       这里只装段2（两侧 84 颗），段1 由 set_fc_effect() 末尾的
+    /* 2110：段1 由段1专用效果（默认七配色频谱，可回退旧频谱）接管，不再由音乐模式接管。
+       这里只装段2，段1 由 set_fc_effect() 末尾的
         mid_spectrum_attach() 统一挂上，避免两处抢同一个段。 */
     // WS2812FX_start();
 
@@ -2397,173 +2397,332 @@ void music_effect(void)
     WS2812FX_trigger();
 }
 
-/************************************************** 段1 客户 HTML 频谱动画（80 颗蛇形灯板） *****************************************************/
-#if USER_SEG1_HTML_SPECTRUM_ENABLE
-#if USER_WS2812_SEGMENT_1_LEN < 80
-#error "USER_SEG1_HTML_SPECTRUM_ENABLE requires USER_WS2812_SEGMENT_1_LEN >= 80"
+/************************************************** 段1 七配色频谱动画（10 列蛇形灯板） *****************************************************/
+#if USER_SEG1_ANIM_ENABLE
+/* 10 列蛇形映射表的总颗数（代码常量，不是注释抄写值）；必须与板级段1配置一致 */
+#define SEG1_ANIM_TOTAL_LEDS 80
+#if USER_WS2812_SEGMENT_1_LEN != SEG1_ANIM_TOTAL_LEDS
+#error "USER_WS2812_SEGMENT_1_LEN must equal SEG1_ANIM_TOTAL_LEDS; update seg1_anim_col_h/base and this macro together"
 #endif
 /*
- * 2026-12-18 实测确认：段1 是 10 列拱形、共 80 颗；灯珠按蛇形折叠绕线：
- *   第0列（左）从最底往上 0..3；第1列从上往下 4..10；第2列从下往上 11..18；……
- * 客户 HTML 模拟器默认视角：10 列高度 4/7/8/10/11/11/10/8/7/4，底部对齐；正向柱、
- * 经典三段绿-黄-红、gain 1.0、speed 5、峰值白点开、自动换色开（经典配色不随换色变）。
- * 音频是 HTML 内置 120 BPM 合成节拍（audioT 按 speed 5 的 1.2 倍速推进），不是 0x04 能量帧。
+ * 现场实测确认：段1 为 10 列拱形、灯珠蛇形折叠绕线；列高和列基址见
+ * seg1_anim_col_h/base（底部对齐），具体物理索引由 seg1_anim_phys_index() 计算，
+ * 本注释不再抄索引范围/颗数。总颗数由 SEG1_ANIM_TOTAL_LEDS 与 USER_WS2812_SEGMENT_1_LEN
+ * 的编译期检查保证一致；改段1 颗数时须同步更新映射表和该宏。
  *
- * 移植说明：10ms 一帧（100fps）；HTML 的平滑/峰值系数原按 60fps 每帧，这里换算为 10ms 等效值；
- * 音高/节拍相位、目标电平公式、颜色阈值、峰值条件、未点亮底色均按 HTML 原逻辑用整数/查表实现。
- * 颜色取 HTML 原 RGB，仍受本机亮度上限、输出门控与白光覆盖影响。
+ * 行为约定：
+ *   - 驱动：主控能量帧（0x04）→ mid_music_level → 单值电平，达到 MID_SPEC_FULL_LEVEL 满高；
+ *     只做正向柱，10 列共用同一总能量（单值无法分 10 频段，故同比例升降），不读旧 mid_anim，
+ *     也不再使用内置合成节拍。
+ *   - 配色：七套配色方案作为动画索引（mid_spectrum_i，0 ~ SEG1_ANIM_SCHEME_NUM-1）；
+ *     默认 0 经典三段；段1频谱下一款（0x05 0x09）立即切下一索引；30s 到点且段1全黑时自动切；
+ *     不做自动换色与中心/镜像等其他形态。
+ *   - 显示：柱体只输出高饱和纯色（经典三段=纯绿/纯黄/纯红；其余索引也用纯色，不沿用原稿偏白色值）；
+ *     白峰为独立单点：每列只在 pk 行写 1 个纯白像素（该行必须未点亮，不混进柱体、不与柱色叠加），
+ *     峰值逐帧 -9/1024 回落；未点亮行不铺底色（写 0）；无音乐时整段写 0。
+ *   - 颜色取配色原 RGB，仍受亮度上限/门控/白光覆盖/静态倍率约束；新代码统一 uint8_t/
+ *     uint16_t/uint32_t，局部变量在函数块开头声明。
  */
-#define SEG1_HTML_COL_NUM 10
-#define SEG1_HTML_FRAME_MS 10
+#define SEG1_ANIM_COL_NUM 10
+#define SEG1_ANIM_FRAME_MS 10
 
-static const u8 seg1_html_col_h[SEG1_HTML_COL_NUM] = {4, 7, 8, 10, 11, 11, 10, 8, 7, 4};
-static const u8 seg1_html_col_base[SEG1_HTML_COL_NUM] = {0, 4, 11, 19, 29, 40, 51, 61, 69, 76};
-/* 与 HTML 同序：i=0..9 的 |i-4.5|/4.5（Q10） */
-static const u16 seg1_html_d_q10[SEG1_HTML_COL_NUM] = {
-    1024, 796, 569, 341, 114, 114, 341, 569, 796, 1024};
-/* HTML kick = exp(-(beatPhase-0.12)*6) 在 beatPhase 0.12..1 的 32 点 Q10 查表 */
-static const u16 seg1_html_kick_q10[32] = {
-    1024, 864, 728, 614, 518, 437, 369, 311, 262, 221, 186, 157, 133, 112, 94, 80,
-    67, 57, 48, 40, 34, 29, 24, 20, 17, 14, 12, 10, 9, 7, 6, 5};
+/* 每列高度与段1内起始物理索引（底部对齐；偶数列底→顶、奇数列顶→底） */
+static const uint8_t seg1_anim_col_h[SEG1_ANIM_COL_NUM] = {4, 7, 8, 10, 11, 11, 10, 8, 7, 4};
+static const uint8_t seg1_anim_col_base[SEG1_ANIM_COL_NUM] = {0, 4, 11, 19, 29, 40, 51, 61, 69, 76};
 
-static u16 seg1_html_level_q10[SEG1_HTML_COL_NUM];
-static u16 seg1_html_peak_q10[SEG1_HTML_COL_NUM];
-static u16 seg1_html_beat_phase;
-static u16 seg1_html_bass_phase;
-static u16 seg1_html_swell_phase;
+/* 单值能量电平/峰值（Q10，1024=满）；dark=1 表示段1输出已整段清零 */
+static uint16_t seg1_anim_level_q10;
+static uint16_t seg1_anim_peak_q10;
+static uint8_t seg1_anim_dark = 1;
 
-/* 逻辑位置（col 列，bottom_row=0 最底）→ 段1 内物理索引 0..79（蛇形绕线） */
-static u16 seg1_html_phys_index(u8 col, u8 bottom_row)
+/**
+ * @brief 逻辑行列位置换算为段1物理索引
+ * @param col 列号（0 为最左列）
+ * @param bottom_row 自底向上的行号（0 为最底行）
+ * @return 段1内相对物理索引（从0起；偶数列底→顶、奇数列顶→底）
+ */
+static uint16_t seg1_anim_phys_index(uint8_t col, uint8_t bottom_row)
 {
-    u8 h = seg1_html_col_h[col];
+    uint8_t h = seg1_anim_col_h[col];
 
     if (col & 1) {
-        return (u16)(seg1_html_col_base[col] + (h - 1 - bottom_row));
+        return (uint16_t)(seg1_anim_col_base[col] + (h - 1 - bottom_row));
     }
-    return (u16)(seg1_html_col_base[col] + bottom_row);
+    return (uint16_t)(seg1_anim_col_base[col] + bottom_row);
 }
 
-/* HTML 默认配色：经典三段 绿(pos<0.34)-黄(pos<0.67)-红 */
-static u32 seg1_html_classic_color(u8 bottom_row, u8 cnt)
+/**
+ * @brief 把 8 位 RGB 三通道拼成 24 位颜色值
+ * @param r 红色分量（0~255）
+ * @param g 绿色分量（0~255）
+ * @param b 蓝色分量（0~255）
+ * @return 颜色值（0xRRGGBB）
+ */
+static uint32_t seg1_anim_rgb(uint8_t r, uint8_t g, uint8_t b)
 {
-    if (cnt > 1) {
-        if ((u16)bottom_row * 100 < (u16)34 * (cnt - 1)) {
-            return 0x28E65A; /* [40,230,90] */
-        }
-        if ((u16)bottom_row * 100 < (u16)67 * (cnt - 1)) {
-            return 0xFFD228; /* [255,210,40] */
-        }
-    }
-    return 0xFF3C32; /* [255,60,50] */
+    return ((uint32_t)r << 16) | ((uint32_t)g << 8) | b;
 }
 
-static u32 seg1_html_pixel_color(u8 row, u8 cnt, u16 lit, u16 pk)
+/**
+ * @brief 单通道线性插值（四舍五入）
+ * @param a 起点通道值
+ * @param b 终点通道值
+ * @param t_q10 插值比例（Q10，0~1024）
+ * @return 插值后的通道值
+ */
+static uint8_t seg1_anim_lerp8(uint8_t a, uint8_t b, uint16_t t_q10)
+{
+    uint32_t v = (uint32_t)a * (1024u - t_q10) + (uint32_t)b * t_q10;
+
+    return (uint8_t)((v + 512u) >> 10);
+}
+
+/**
+ * @brief 两个 RGB 颜色的线性插值
+ * @param a 起点颜色（0xRRGGBB）
+ * @param b 终点颜色（0xRRGGBB）
+ * @param t_q10 插值比例（Q10，0~1024）
+ * @return 插值后的颜色
+ */
+static uint32_t seg1_anim_lerp(uint32_t a, uint32_t b, uint16_t t_q10)
+{
+    uint8_t r = seg1_anim_lerp8((uint8_t)(a >> 16), (uint8_t)(b >> 16), t_q10);
+    uint8_t g = seg1_anim_lerp8((uint8_t)(a >> 8), (uint8_t)(b >> 8), t_q10);
+    uint8_t bl = seg1_anim_lerp8((uint8_t)a, (uint8_t)b, t_q10);
+
+    return seg1_anim_rgb(r, g, bl);
+}
+
+/**
+ * @brief 两段式配色插值（低半段 c0→c1，高半段 c1→c2）
+ * @param c0 起始颜色
+ * @param c1 中点颜色
+ * @param c2 终点颜色
+ * @param pos_q10 归一化高度位置（Q10，0~1024）
+ * @return 插值后的颜色
+ */
+static uint32_t seg1_anim_two_stop(uint32_t c0, uint32_t c1, uint32_t c2, uint16_t pos_q10)
+{
+    if (pos_q10 < 512u) {
+        return seg1_anim_lerp(c0, c1, (uint16_t)(pos_q10 * 2u));
+    }
+    return seg1_anim_lerp(c1, c2, (uint16_t)((pos_q10 - 512u) * 2u));
+}
+
+/**
+ * @brief 按 hsv(h,255,255) 计算彩虹渐变色
+ * @param h 色相角度（0~359 度）
+ * @return 颜色值（0xRRGGBB）
+ */
+static uint32_t seg1_anim_hsv(uint16_t h)
+{
+    uint16_t region = h / 60u;
+    uint16_t rem = h % 60u;
+    uint8_t x = (uint8_t)((region & 1u)
+                              ? ((255u * (60u - rem)) / 60u)
+                              : ((255u * rem) / 60u));
+
+    switch (region) {
+    case 0:
+        return seg1_anim_rgb(255, x, 0);
+    case 1:
+        return seg1_anim_rgb(x, 255, 0);
+    case 2:
+        return seg1_anim_rgb(0, 255, x);
+    case 3:
+        return seg1_anim_rgb(0, x, 255);
+    case 4:
+        return seg1_anim_rgb(x, 0, 255);
+    default:
+        return seg1_anim_rgb(255, 0, x);
+    }
+}
+
+/**
+ * @brief 经典三段纯色：纯绿→纯黄→纯红（索引0）
+ * @param bottom_row 自底向上行号
+ * @param cnt 当前列灯珠数
+ * @return 该行对应纯色；阈值与预设的 0.34/0.67 等价
+ */
+static uint32_t seg1_anim_classic_color(uint8_t bottom_row, uint8_t cnt)
+{
+    if (cnt <= 1) {
+        return 0x00FF00; /* 单颗列按 pos=0 取纯绿 */
+    }
+    if (cnt > 1) {
+        if ((uint16_t)bottom_row * 100u < 34u * (cnt - 1)) {
+            return 0x00FF00; /* 纯绿 [0,255,0] */
+        }
+        if ((uint16_t)bottom_row * 100u < 67u * (cnt - 1)) {
+            return 0xFFFF00; /* 纯黄 [255,255,0] */
+        }
+    }
+    return 0xFF0000; /* 纯红 [255,0,0] */
+}
+
+/**
+ * @brief 取指定动画索引与列位置对应的纯色
+ * @param scheme 动画索引（0~SEG1_ANIM_SCHEME_NUM-1，顺序同七套配色表）
+ * @param bottom_row 自底向上行号
+ * @param cnt 当前列灯珠数
+ * @return 纯色颜色值；未知索引回退经典三段
+ * @note 七套配色均使用纯色/高饱和色，不沿用客户原稿偏白的色值，也不输出白色。
+ */
+static uint32_t seg1_anim_scheme_color(uint8_t scheme, uint8_t bottom_row, uint8_t cnt)
+{
+    uint16_t pos_q10 = (cnt > 1)
+                           ? (uint16_t)((uint32_t)bottom_row * 1024u / (cnt - 1))
+                           : 0;
+    uint16_t b = 0;
+    uint16_t c = 0;
+    uint16_t h = 0;
+
+    switch (scheme) {
+    case 1:
+        h = (uint16_t)(240u - ((uint32_t)pos_q10 * 240u) / 1024u);
+        return seg1_anim_hsv(h);
+    case 2:
+        return seg1_anim_two_stop(0x0000FF, 0x00FFFF, 0x0080FF, pos_q10);
+    case 3:
+        return seg1_anim_two_stop(0xA000FF, 0xFF00AA, 0xFF6E00, pos_q10);
+    case 4:
+        return seg1_anim_two_stop(0xFF0000, 0xFF6400, 0xFFFF00, pos_q10);
+    case 5:
+        c = (uint16_t)(80u + ((uint32_t)pos_q10 * 175u) / 1024u);
+        return seg1_anim_rgb(0, (uint8_t)c, (uint8_t)c);
+    case 6:
+        b = (uint16_t)(80u + ((uint32_t)pos_q10 * 175u) / 1024u);
+        return seg1_anim_rgb(0, 0, (uint8_t)b);
+    default:
+        return seg1_anim_classic_color(bottom_row, cnt);
+    }
+}
+
+/**
+ * @brief 计算单颗灯珠颜色（纯色柱/独立白峰单点/未点亮熄灭）
+ * @param scheme 动画索引
+ * @param row 自底向上行号
+ * @param cnt 当前列灯珠数
+ * @param lit 当前列点亮行数
+ * @param pk 当前列峰值行号
+ * @return 24 位颜色：柱色/纯白单点/0；白峰仅在未点亮行替换，不与柱色叠加
+ */
+static uint32_t seg1_anim_pixel_color(uint8_t scheme, uint8_t row, uint8_t cnt,
+                                      uint16_t lit, uint16_t pk)
 {
     if (row < lit) {
-        return seg1_html_classic_color(row, cnt);
+        return seg1_anim_scheme_color(scheme, row, cnt);
     }
     if (row == pk && pk > 0) {
-        return 0xFFFFFF; /* 峰值白点 */
+        return 0xFFFFFF; /* 独立白峰单点：该行不亮柱色，纯白不叠加/不混色 */
     }
-    return 0x12281A; /* [18,40,26] HTML 未点亮底色 */
+    return 0; /* 未点亮不铺底色：避免叠加后整颗灯泛白 */
 }
 
-/* 客户 HTML updateAudio() 的默认参数（speed=5、gain=1.0）整数移植 */
-static void seg1_html_update_audio(void)
+/**
+ * @brief 把当前单值电平/峰值按列映射写成整段像素
+ * @param scheme 动画索引（配色）
+ * @note 仅写段1（USER_SEGMENT1_START 起 USER_WS2812_SEGMENT_1_LEN 颗）
+ */
+static void seg1_anim_draw(uint8_t scheme)
 {
-    u16 kick_q10;
-    u8 i;
+    uint8_t col;
+    uint8_t cnt;
+    uint8_t row;
+    uint16_t lit;
+    uint16_t pk;
+    uint16_t phys;
 
-    seg1_html_beat_phase = (u16)(seg1_html_beat_phase + 1573);
-    seg1_html_bass_phase = (u16)(seg1_html_bass_phase + 213);
-    seg1_html_swell_phase = (u16)(seg1_html_swell_phase + 393);
-
-    if (seg1_html_beat_phase < 7864) {
-        kick_q10 = 1024;
-    } else {
-        u32 idx = ((u32)(seg1_html_beat_phase - 7864) * 31) / (65536u - 7864u);
-        if (idx > 31)
-            idx = 31;
-        kick_q10 = seg1_html_kick_q10[idx];
-    }
-
-    for (i = 0; i < SEG1_HTML_COL_NUM; i++) {
-        u8 sb = Adafruit_NeoPixel_sine8(
-            (u8)((u16)(seg1_html_bass_phase + (u16)(i * 5215)) >> 8));
-        u8 ss = Adafruit_NeoPixel_sine8(
-            (u8)((u16)(seg1_html_swell_phase + (u16)(i * 10430)) >> 8));
-        u16 abs_sin = (sb >= 128) ? (u16)(sb - 128) : (u16)(128 - sb);
-        u16 bass = (u16)(358 + ((abs_sin * 256 + 64) >> 7));
-        u16 swell = (u16)((ss * 154 + 127) / 255);
-        u16 d = seg1_html_d_q10[i];
-        u32 kick_part = (u32)((kick_q10 * 717) >> 10) * (1024u - d / 2) >> 10;
-        u32 sum = (u32)bass + swell + kick_part;
-        u32 factor = 1024u - (((u32)d * 358) >> 10);
-        u32 target = (sum * factor) >> 10;
-        u16 old = seg1_html_level_q10[i];
-        u32 next;
-
-        if (target > 1024)
-            target = 1024;
-        if (target > old)
-            next = ((u32)old * (1024u - 527u) + target * 527u + 512u) >> 10;
-        else
-            next = ((u32)old * (1024u - 115u) + target * 115u + 512u) >> 10;
-        if (next > 1024)
-            next = 1024;
-        seg1_html_level_q10[i] = (u16)next;
-
-        if (next > seg1_html_peak_q10[i]) {
-            seg1_html_peak_q10[i] = (u16)next;
-        } else {
-            u16 p = seg1_html_peak_q10[i] > 9
-                        ? (u16)(seg1_html_peak_q10[i] - 9)
-                        : 0;
-            if (p < next)
-                p = (u16)next;
-            seg1_html_peak_q10[i] = p;
-        }
-    }
-}
-
-static void seg1_html_draw(void)
-{
-    u8 col;
-
-    for (col = 0; col < SEG1_HTML_COL_NUM; col++) {
-        u8 cnt = seg1_html_col_h[col];
-        u16 lit = (u16)(((u32)seg1_html_level_q10[col] * cnt + 512) >> 10);
-        u16 pk = (u16)(((u32)seg1_html_peak_q10[col] * cnt + 512) >> 10);
-        u8 row;
-
-        if (lit > cnt)
+    for (col = 0; col < SEG1_ANIM_COL_NUM; col++) {
+        cnt = seg1_anim_col_h[col];
+        lit = (uint16_t)(((uint32_t)seg1_anim_level_q10 * cnt + 512u) >> 10);
+        pk = (uint16_t)(((uint32_t)seg1_anim_peak_q10 * cnt + 512u) >> 10);
+        if (lit > cnt) {
             lit = cnt;
-        if (pk > cnt)
+        }
+        if (pk > cnt) {
             pk = cnt;
+        }
         for (row = 0; row < cnt; row++) {
-            u16 phys = seg1_html_phys_index(col, row);
+            phys = seg1_anim_phys_index(col, row);
             Adafruit_NeoPixel_setPixelColor(
                 (uint16_t)(USER_SEGMENT1_START + phys),
-                seg1_html_pixel_color(row, cnt, lit, pk));
+                seg1_anim_pixel_color(scheme, row, cnt, lit, pk));
         }
     }
 }
 
-static u16 seg1_html_effect(void)
+/**
+ * @brief 段1 七配色频谱动画帧：按单值能量更新电平/峰值并输出
+ * @return 下一帧间隔（SEG1_ANIM_FRAME_MS）
+ * @note 有能量时沿用 100fps 等效的快速上升/慢回落，峰值逐帧 -9/1024 回落；无能量或超时整段清 0
+ *       并置 dark；10 列共用同一电平，不按列做频段权重；白峰是独立单点（不与柱色叠加），无底色。
+ */
+static uint16_t seg1_anim_effect(void)
 {
-    seg1_html_update_audio();
-    seg1_html_draw();
-    return SEG1_HTML_FRAME_MS;
-}
-#endif /* USER_SEG1_HTML_SPECTRUM_ENABLE */
+    uint16_t old;
+    uint16_t target;
+    uint16_t next;
+    uint16_t p;
 
-/************************************************** MT2110：中间段（段1）效果挂载 *****************************************************/
+    if (mid_music_level == 0 ||
+        mid_music_idle_ms >= MID_MUSIC_TIMEOUT_MS) {
+        seg1_anim_level_q10 = 0;
+        seg1_anim_peak_q10 = 0;
+        seg1_anim_dark = 1;
+        Adafruit_NeoPixel_fill(0, USER_SEGMENT1_START, USER_WS2812_SEGMENT_1_LEN);
+        return SEG1_ANIM_FRAME_MS;
+    }
+
+    target = (uint16_t)(((uint32_t)mid_music_level * 1024u) / MID_SPEC_FULL_LEVEL);
+    if (target > 1024u) {
+        target = 1024u;
+    }
+    old = seg1_anim_level_q10;
+    if (target > old) {
+        next = (uint16_t)(((uint32_t)old * 497u +
+                           (uint32_t)target * 527u + 512u) >> 10);
+    } else {
+        next = (uint16_t)(((uint32_t)old * 909u +
+                           (uint32_t)target * 115u + 512u) >> 10);
+    }
+    if (next > 1024u) {
+        next = 1024u;
+    }
+    seg1_anim_level_q10 = next;
+    if (next > seg1_anim_peak_q10) {
+        seg1_anim_peak_q10 = next;
+    } else {
+        p = (seg1_anim_peak_q10 > 9u) ? (uint16_t)(seg1_anim_peak_q10 - 9u) : 0;
+        if (p < next) {
+            p = next;
+        }
+        seg1_anim_peak_q10 = p;
+    }
+    seg1_anim_dark = 0;
+    seg1_anim_draw(mid_spectrum_i);
+    return SEG1_ANIM_FRAME_MS;
+}
+
+/**
+ * @brief 查询段1是否已整段熄灭
+ * @return 1=整段已清 0（无能量/超时）；0=正在显示（有能量）
+ * @note 供 mid_music_tick() 的 30s 自动切换索引判断。
+ */
+uint8_t seg1_anim_is_dark(void)
+{
+    return seg1_anim_dark;
+}
+#endif /* USER_SEG1_ANIM_ENABLE */
+
+
+/************************************************** MT2110：段1 效果挂载 *****************************************************/
 
 /*
- * 把段1（中间 80 颗）挂成当前效果：默认客户 HTML 频谱；关闭 USER_SEG1_HTML_SPECTRUM_ENABLE
+ * 把段1（颗数由 USER_WS2812_SEGMENT_1_LEN 决定）挂成当前效果：默认七配色频谱；关闭 USER_SEG1_ANIM_ENABLE
  * 时回退旧 5 款频谱（mid_spectrum_effect）。
  * 必须在每轮效果装配之后调用一次：情景的 14 档、音乐模式的 12 档都只负责段2，
- * 段1 统一由这里接管，这样“中间永远由段1专用效果控制”只有一处实现。
+ * 段1 统一由这里接管，这样“段1始终由专用效果控制”只有一处实现。
  *
  * 先 removeActiveSegment 再 setSegment：段1 万一还被别的效果占着（例如开机动画、
  * 或者调速度那条直接调 ls_scene_effect() 的路径），先失活才能干净地换过来。
@@ -2572,11 +2731,11 @@ void mid_spectrum_attach(void)
 {
     WS2812FX_removeActiveSegment(USER_SEGMENT1_INDEX);
 
-#if USER_SEG1_HTML_SPECTRUM_ENABLE
+#if USER_SEG1_ANIM_ENABLE
     WS2812FX_setSegment_colorOptions(
         USER_SEGMENT1_INDEX, user_led_segments[USER_SEGMENT1_INDEX].start,
-        user_led_segments[USER_SEGMENT1_INDEX].end, &seg1_html_effect, 0,
-        SEG1_HTML_FRAME_MS, SIZE_MEDIUM);
+        user_led_segments[USER_SEGMENT1_INDEX].end, &seg1_anim_effect, 0,
+        SEG1_ANIM_FRAME_MS, SIZE_MEDIUM);
 #else
     WS2812FX_setSegment_colorOptions(
         USER_SEGMENT1_INDEX, user_led_segments[USER_SEGMENT1_INDEX].start,
@@ -2606,15 +2765,19 @@ void mid_spectrum_attach(void)
  * 上电自动运行的单灯索引测试：不经过 WS2812FX_service()，直接写像素缓冲并 show，
  * 因此不受主控开机命令/情景/音乐/开机动画影响；整灯只有 1 颗测试灯被点亮。
  * 索引 0 → 最后 → 0 往返；端点白，上行为绿，下行为蓝；每步 USER_SEG1_ORDER_TEST_STEP_MS。
- * 扫描范围按板级生产段1长度（当前 80 颗）。
+ * 扫描范围按板级 USER_WS2812_SEGMENT_1_LEN（颗数由板级配置决定，不写死）。
  */
-static u16 seg1_order_test_idx;
-static u8 seg1_order_test_rev;
-static unsigned long seg1_order_test_last_ms;
+static uint16_t seg1_order_test_idx;
+static uint8_t seg1_order_test_rev;
+static uint32_t seg1_order_test_last_ms;
 
+/**
+ * @brief 诊断索引前进一步（0→末尾→0 往返）
+ * @note 索引到达两端后反转方向，不在此处输出/打日志。
+ */
 static void seg1_order_test_advance(void)
 {
-    u16 last = (u16)(USER_WS2812_SEGMENT_1_LEN - 1);
+    uint16_t last = (uint16_t)(USER_WS2812_SEGMENT_1_LEN - 1);
 
     if (last == 0) {
         seg1_order_test_idx = 0;
@@ -2625,7 +2788,7 @@ static void seg1_order_test_advance(void)
     if (!seg1_order_test_rev) {
         if (seg1_order_test_idx >= last) {
             seg1_order_test_rev = 1;
-            seg1_order_test_idx = (u16)(last - 1);
+            seg1_order_test_idx = (uint16_t)(last - 1);
         } else {
             seg1_order_test_idx++;
         }
@@ -2639,6 +2802,10 @@ static void seg1_order_test_advance(void)
     }
 }
 
+/**
+ * @brief 打印当前诊断索引/全局灯号/方向
+ * @note 仅 USER_DEBUG_LOG_ENABLE=1 时输出；方向 up=正向上行绿，down=反向下行蓝。
+ */
 static void seg1_order_test_log(void)
 {
 #if USER_DEBUG_LOG_ENABLE
@@ -2650,10 +2817,15 @@ static void seg1_order_test_log(void)
 #endif
 }
 
+/**
+ * @brief 输出当前单颗诊断灯并屏蔽其他段
+ * @note 主控命令/VM 残留可能改开关；此处每帧强制只有段1 的当前索引灯亮；
+ *       旁路 WS2812FX_service() 时库全局 _seg 为 NULL，故直接写 NeoPixel 缓冲。
+ */
 static void seg1_order_test_output(void)
 {
-    u16 last = (u16)(USER_WS2812_SEGMENT_1_LEN - 1);
-    u32 color;
+    uint16_t last = (uint16_t)(USER_WS2812_SEGMENT_1_LEN - 1);
+    uint32_t color;
 
     /* 诊断模式最高优先级：主控命令或 VM 残留状态不能把别的灯点亮 */
     fc_effect.rgbw_on_off_flag = DEVICE_OFF;
@@ -2682,6 +2854,10 @@ static void seg1_order_test_output(void)
     WS2812FX_show();
 }
 
+/**
+ * @brief 诊断模式入口：复位索引/计时并输出第一颗
+ * @note 上电由 app_main 调用；不依赖主控总开机命令。
+ */
 void seg1_order_test_begin(void)
 {
     seg1_order_test_idx = 0;
@@ -2699,12 +2875,16 @@ void seg1_order_test_begin(void)
     seg1_order_test_output();
 }
 
+/**
+ * @brief 诊断模式 10ms 轮询：按 STEP_MS 步进索引并输出
+ * @note 由 app_main 在诊断开关=1 时每 10ms 调用；与正常 WS2812FX_service 互斥。
+ */
 void seg1_order_test_tick(void)
 {
-    unsigned long now = HAL_GetTick();
+    uint32_t now = HAL_GetTick();
 
-    if ((unsigned long)(now - seg1_order_test_last_ms) >=
-        (unsigned long)USER_SEG1_ORDER_TEST_STEP_MS) {
+    if ((uint32_t)(now - seg1_order_test_last_ms) >=
+        (uint32_t)USER_SEG1_ORDER_TEST_STEP_MS) {
         seg1_order_test_last_ms = now;
         seg1_order_test_advance();
         seg1_order_test_log();
@@ -2788,9 +2968,10 @@ void set_fc_effect(void)
             break;
         }
 
-        /* 2110：无论上面装配的是情景、音乐还是静态，段1（中间）都固定是频谱。
+        /* 2110：无论上面装配的是情景、音乐还是静态，段1 都固定由段1专用效果接管
+           （默认七配色频谱，关闭宏时回退旧 5 款）。
            开机动画走的是 led_poweron_play()，不经过这里，所以上电那段
-           中间段仍然跟着红→绿→蓝跳。 */
+           段1仍然跟着红→绿→蓝跳。 */
         mid_spectrum_attach();
     }
 }

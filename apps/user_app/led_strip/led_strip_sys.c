@@ -1,4 +1,7 @@
-/* 备用灯带属性/工具模块：当前构建无调用（仅供未编译的 paint_tool 备用）；保留备用，勿直接启用 */
+/* 备用灯带属性/工具模块：当前接口无调用方；文件虽列在 bd19/Makefile 中，
+ * 但整段 #if 0 后只生成空编译单元，保留给未参与构建的 paint_tool.c 作参考。
+ * 恢复时先补回 g_led_strip 定义与 led_strip_sys.h 被删的 extern/接口声明，
+ * 解决与 paint_tool.c 的 m_hsv_to_rgb 重名，再与 paint_tool.c 一起取消 #if 0。 */
 #if 0
 
 #include "stdio.h"

@@ -3,7 +3,7 @@
 
 /*
  * BLE FFF1 旧协议入口的 DP 数据类型定义（涂鸦 DP 格式），不是主控 UART 串口协议；
- * 实现见 dp_data_tran.c，经 ble_trans.c 可达；实机未验证 ⚠️。
+ * 实现见 dp_data_tran.c，由 ble_trans.c 的 FFF1 写回调调用；实机未验证。
  */
 
 #define DP_TYPE_RAW    0x00 //RAW

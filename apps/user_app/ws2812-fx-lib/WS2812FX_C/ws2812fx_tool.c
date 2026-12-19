@@ -15,7 +15,9 @@ extern uint8_t _running, _triggered;
  * rev = 0:两个颜色同向， =1color2反方向擦除
  * IS_REVERSE:流水方向
  */
-/* 当前未使用动画 helper，保留备用（见 HEAD 3e63ac4 审计）。 */
+/* 以下颜色擦除/来回扫描/三色追逐/闪烁 helper 当前未调度（对应效果入口在
+ * ws2812fx_effect.c 已用 #if 0 收起），保留实现供后续恢复。需要时同时移除本块
+ * 与对应效果入口的 #if 0，并确认调用入口/依赖已接回。 */
 #if 0
 uint16_t WS2812FX_color_wipe(uint32_t color1, uint32_t color2, uint8_t rev)
 {
@@ -227,7 +229,9 @@ uint32_t WS2812FX_color_blend(uint32_t color1, uint32_t color2, uint8_t blend)
 /*
  * twinkle_fade function
  */
-/* 当前未使用动画 helper，保留备用（见 HEAD 3e63ac4 审计）。 */
+/* 以下 twinkle_fade/sparkle/chase/chase_flash/running helper 当前未调度（对应
+ * 入口在 ws2812fx_effect.c 已收起），保留备用；需要时同时移除本块与对应效果
+ * 入口的 #if 0，并确认调用入口/依赖已接回。 */
 #if 0
 uint16_t WS2812FX_twinkle_fade(uint32_t color)
 {
@@ -423,7 +427,8 @@ uint16_t WS2812FX_fire_flicker(int rev_intensity)
  * Alternate between color1 and color2
  * if(strobe == true) then create a strobe effect
  */
-/* 当前未使用动画 helper，保留备用（见 HEAD 3e63ac4 审计）。 */
+/* blink/strobe helper 当前未调度（对应入口在 ws2812fx_effect.c 已收起），保留
+ * 备用；需要时同时移除本块与对应效果入口的 #if 0，并确认调用入口/依赖已接回。 */
 #if 0
 uint16_t WS2812FX_blink(uint32_t color1, uint32_t color2, uint8_t strobe)
 {

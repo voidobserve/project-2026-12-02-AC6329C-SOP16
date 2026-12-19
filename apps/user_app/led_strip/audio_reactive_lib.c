@@ -1,4 +1,7 @@
-/* 备用音频反应算法库：USE_AUDIO_REACTIVE_LIB=0，当前工程未调用；保留备用，勿直接启用 */
+/* 备用音频反应算法库：与内置频谱算法二选一，当前 led_strip_voice.c 中
+ * USE_AUDIO_REACTIVE_LIB=0，本文件整段 #if 0，未参与构建、无调用；保留作
+ * 备用方案。恢复时先把 USE_AUDIO_REACTIVE_LIB 改为 1，再去掉本文件外围的
+ * #if 0/#endif，并核对 ar_* 接口与调用处。 */
 #if 0
 #include "app_config.h"
 #include "includes.h"

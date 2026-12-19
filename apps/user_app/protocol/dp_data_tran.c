@@ -6,7 +6,7 @@
 DP协议转置，提取DP点有效数据
 
 注意：本文件是 BLE FFF1 旧协议入口（涂鸦 DP 数据格式），不是主控 UART 串口协议；
-      经 ble_trans.c 的 FFF1 写回调调用 parse_zd_data() / parse_led_strip_data() 可达；
+      由 ble_trans.c 的 FFF1 写回调调用 parse_zd_data() 与 parse_led_strip_data()；
       实机未验证 ⚠️。
 */
 #include "cpu.h"
@@ -225,8 +225,13 @@ unsigned short dp_extract_data_handle(unsigned char *buff)
 
 u8 Ble_Addr[6];
 extern void trans_uart_rx_to_ble(u8 *packet, u32 size);
-/* 解析中道数据，主要是静态模式，和动态效果的“基本”效果
-   BLE FFF1 旧协议入口，不是主控 UART 串口协议；经 ble_trans.c 可达；实机未验证 ⚠️ */
+/**
+ * @brief 解析中道数据，处理静态模式及动态效果的基础效果
+ *
+ * BLE FFF1 旧协议入口，不是主控 UART 串口协议；由 ble_trans.c 的 FFF1 写回调
+ * 调用；实机未验证。
+ * @param LedCommand 指向 FFF1 写回调传入的原始数据缓冲区
+ */
 void parse_zd_data(unsigned char *LedCommand)
 {
     uint8_t Send_buffer[50]; //发送缓存
@@ -741,8 +746,14 @@ void parse_zd_data(unsigned char *LedCommand)
     }
 }
 
-/* APP数据解析入口函数
-   BLE FFF1 旧协议入口，不是主控 UART 串口协议；经 ble_trans.c 可达；实机未验证 ⚠️ */
+/**
+ * @brief 解析涂鸦 DP 数据并触发用户状态保存
+ *
+ * BLE FFF1 旧协议入口，不是主控 UART 串口协议；由 ble_trans.c 的 FFF1 写回调
+ * 调用；实机未验证。
+ * @param pBuf 指向 FFF1 写回调传入的原始数据缓冲区
+ * @param len 原始数据字节数
+ */
 void parse_led_strip_data(u8 *pBuf, u8 len)
 {
     // 重复解析协议此时，避免卡死
